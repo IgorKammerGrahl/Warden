@@ -149,6 +149,12 @@ reader might reasonably assume it does.
 - **No `invocation_constraints`, no HTTP/SSE transport, no policy file, no
   `wardenctl`.** A chain carrying an `invocation_constraints` member is
   *rejected*, not ignored — the behaviour ADR 0001 asks peers to have.
+- **Not cleanly draft-01 on numeric admissibility.** warden targets the -02
+  direction agreed with the draft author ([ADR 0002](docs/adr/0002-numeric-admissibility-at-verify.md)):
+  a chain is denied at verify if any JSON number in it does not survive RFC 8785
+  canonicalization — `9007199254740993`, `1e400`, `1e-400` — which draft-01
+  permits and a binary64 implementation accepts. Fail-closed and receive-side;
+  carry such values as strings under `exact`, `one_of` or `not_one_of`.
 
 One more limit, which is about the evidence rather than the code: **no second
 implementation of draft-01's token format exists.** `github.com/tenuo-ai/tenuo`
