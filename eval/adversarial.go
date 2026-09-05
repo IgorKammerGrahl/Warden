@@ -17,7 +17,7 @@ import (
 // bug in this file, not a finding about warden.
 //
 // Profile "conformant" means the expected outcome follows from draft-01 alone.
-// Profile "warden" means it follows from a decision recorded in ADR 0001 or in
+// Profile "warden" means it follows from a decision recorded in docs/adr or in
 // docs/ref/NOTES.md, and a conformant implementation could differ.
 //
 // WantRef is the FINEST CITATION THAT IS TRUE OF THIS INPUT — the clause an
@@ -116,16 +116,19 @@ func adversarialCases(w *world) []Case {
 			"step 7f cannot tell the PoP's value from the forwarded one",
 	}, newChain(w, advTools, 8).derive(advEcho, nil).must(), `{"text":"hi","n":9007199254740993}`))
 
-	// The other half, and it is NOT blocked. A constraint literal above 2^53
-	// is refused at mint (aat.Deriver), deliberately not at verify — so a
-	// token minted by some other issuer carrying one arrives, collapses, and
-	// authorizes a value it never named.
+	// The other half. A constraint literal whose RFC 8785 canonical form
+	// denotes a different value is now refused wherever it arrives, not only
+	// where warden itself issues — so a token minted by some other issuer
+	// carrying one is denied rather than collapsing and authorizing a value it
+	// never named. This case ran as a documented non-block until ADR 0002.
 	add(attack(Case{Name: "jcs-ambiguous-constraint-literal", Class: "T2", Invariant: "I4",
-		Profile: "warden", Expect: "permit",
-		Tool: "echo",
-		Note: "KNOWN NON-BLOCK (NOTES #7): the token grants n == 9007199254740993; the call " +
-			"passes 9007199254740992 and is permitted, because both collapse to the same float64. " +
-			"warden refuses this at mint, not at verify.",
+		Profile: "warden",
+		Tool:    "echo",
+		WantRef: "§3.4, RFC 8785 §3.2.2.3",
+		Note: "The token grants n == 9007199254740993, which binary64 cannot hold apart from " +
+			"9007199254740992; the call passes the latter. §3.4 requires two implementations to " +
+			"agree on the check predicate, and on this literal they cannot, so aat.Parse refuses " +
+			"it after the signature verifies. -01 permits this token (ADR 0002).",
 	}, newChain(w, advTools, 8).forge(func(m map[string]any) {
 		// text is granted too: §3.3 closed-world refuses an argument key the
 		// grant does not name, and that denial would land before the collapse
