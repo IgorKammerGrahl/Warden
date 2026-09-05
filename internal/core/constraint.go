@@ -243,7 +243,17 @@ func decodeRange(c *Constraint, obj map[string]json.RawMessage) error {
 		}
 		var n float64
 		if err := json.Unmarshal(raw, &n); err != nil {
-			return fmt.Errorf("%s: %w", b.name, err)
+			// A bound is a number or the constraint is malformed, and there is
+			// deliberately no string form to fall back on. §4.5 compares range
+			// bounds by ordering, and the only ordering a language hands you
+			// for free over a string is lexicographic -- under which "9"
+			// exceeds "10", so a subsumption check written that way widens
+			// authority instead of narrowing it. An issuer that must constrain
+			// a value outside the domain RFC 8785 canonicalization preserves
+			// carries it as a string under exact, one_of or not_one_of, whose
+			// predicates are equality and membership and are well defined over
+			// decimal text. range has no such escape and says so here.
+			return Deny("§3.4 range", "%s: must be a JSON number: %w", b.name, err)
 		}
 		*b.dst = &n
 	}
