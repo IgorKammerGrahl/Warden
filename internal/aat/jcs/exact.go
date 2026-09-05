@@ -29,8 +29,15 @@ import (
 // saw. The lost precision is not a rounding inconvenience; it is a gap between
 // the value authorized and the value executed.
 //
-// The criterion is that the canonical form denotes the same number as the
-// literal, compared as exact rationals. That accepts every canonical document
+// The criterion has two halves, because a literal can fail to name its own
+// value in two ways. Either RFC 8785 gives it a canonical form denoting a
+// different number, or it gives it no canonical form at all -- 1e400 is
+// well-formed JSON and is +Inf under §3.2.2.3's binary64, which §3.2.2.3
+// cannot serialize. Both are the same defect for a caller about to decide
+// something: the literal does not determine a value every conforming
+// implementation agrees on.
+//
+// Compared as exact rationals. That accepts every canonical document
 // (canonicalizing is idempotent, so its own output always passes), accepts
 // harmless rewrites like 1.0 to 1, -0 to 0 and 1e21 to 1e+21, and rejects
 // exactly the literals whose value the canonical form no longer names.
@@ -64,7 +71,20 @@ func checkNumber(lit string) error {
 	}
 	canonical, err := formatNumber(f)
 	if err != nil {
-		return nil // likewise: ±Inf and NaN are Canonicalize's to refuse.
+		// RFC 8785 prescribes no serialization for this literal: 1e400 parses
+		// to +Inf and §3.2.2.3 cannot write it. That is inadmissibility, not a
+		// malformed document, and it is this function's to report.
+		//
+		// Deferring it to Canonicalize used to be enough because the two
+		// callers that existed both canonicalized afterwards. The invocation-
+		// argument gate does not: proxy.bind checks the raw arguments and then
+		// decodes them, so with this branch silent the only thing between
+		// 1e400 and a permitted call is encoding/json declining to fit it in a
+		// float64 -- an accident of the decoder, surfacing as a
+		// malformed-arguments denial rather than as the numeric-domain refusal
+		// it is.
+		return fmt.Errorf("jcs: the number %s has no RFC 8785 canonical form, "+
+			"so no value it could be checked against is well defined: %w", lit, err)
 	}
 	want, ok := new(big.Rat).SetString(lit)
 	if !ok {

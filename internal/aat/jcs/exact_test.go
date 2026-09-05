@@ -84,6 +84,9 @@ func TestCheckNumbers(t *testing.T) {
 		`{"n":0.1000000000000000000000001}`,
 		`[1,2,9007199254740993]`, // nested inside an array
 		`{"a":{"b":9007199254740993}}`,
+		`{"n":1e400}`,  // +Inf under §3.2.2.3: RFC 8785 gives it no canonical form
+		`{"n":-1e400}`, // and its negation
+		`{"n":1e-400}`, // the other end: canonicalizes to 0, a different value
 	}
 	for _, raw := range bad {
 		if err := CheckNumbers([]byte(raw)); err == nil {
