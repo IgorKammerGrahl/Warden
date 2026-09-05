@@ -20,6 +20,7 @@ import (
 
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/aat/jws"
+	"github.com/igorkg/warden/internal/core"
 	"github.com/igorkg/warden/internal/exactjson"
 )
 
@@ -171,6 +172,35 @@ func Parse(compact string) (*Token, error) {
 	// UTF-8); the output is discarded.
 	if _, err := jcs.Canonicalize(msg.Payload); err != nil {
 		return nil, fmt.Errorf("aat: invalid payload: %w", err)
+	}
+
+	// NOTES.md #7, at the receiving end. A number literal whose RFC 8785
+	// canonical form denotes a different value does not determine a value that
+	// two conforming implementations agree on: one parsing into binary64 holds
+	// exact: 9007199254740993 and exact: 9007199254740992 as the same
+	// constraint, one parsing exactly holds them as two. §3.4 requires those
+	// two to produce identical results, so the literal is refused rather than
+	// evaluated in whichever model this build happens to have.
+	//
+	// On msg.Payload, and before the decode below, because the decode is what
+	// destroys the evidence: after it, both members of a colliding pair are the
+	// same float64, and a check applied to that value is constantly true.
+	//
+	// Whole payload rather than authorization_details alone. §3.4 requires
+	// unrecognized top-level claims to be ignored, so a profile may read a
+	// numeric claim this package does not know about; scoping the scan narrower
+	// would leave a collapsed literal reachable through any of them. It costs
+	// one pass over bytes already in hand and covers exp and iat for free.
+	//
+	// Callers reach this only after the signature verifies — chain.go's step-4
+	// loop and verifyRoot both check the signature first — so this refuses
+	// literals in a token some issuer really signed, never in attacker bytes
+	// that were never anchored.
+	//
+	// This is a deliberate divergence from -01, which permits these tokens.
+	// See docs/adr/0002.
+	if err := jcs.CheckNumbers(msg.Payload); err != nil {
+		return nil, core.Deny("§3.4, RFC 8785 §3.2.2.3", "aat: %w", err)
 	}
 
 	var present map[string]json.RawMessage
