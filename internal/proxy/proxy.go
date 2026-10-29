@@ -31,6 +31,7 @@ import (
 
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/audit"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // The ARCHITECTURE §3.1 transport binding: the chain and the PoP travel in the
@@ -552,7 +553,7 @@ func methodOf(raw []byte) (string, json.RawMessage) {
 		Method string          `json:"method"`
 		ID     json.RawMessage `json:"id"`
 	}
-	if json.Unmarshal(raw, &env) != nil {
+	if exactjson.Unmarshal(raw, &env) != nil {
 		return "", nil
 	}
 	return env.Method, env.ID
@@ -706,7 +707,7 @@ func (p *Proxy) inspect(raw []byte, t0 time.Time) (*call, bool) {
 		Result json.RawMessage `json:"result"`
 		Error  json.RawMessage `json:"error"`
 	}
-	if err := json.Unmarshal(raw, &env); err != nil {
+	if err := exactjson.Unmarshal(raw, &env); err != nil {
 		return nil, false
 	}
 	if env.Method != "tools/call" {
@@ -741,7 +742,7 @@ func (p *Proxy) inspect(raw []byte, t0 time.Time) (*call, bool) {
 		Meta      json.RawMessage `json:"_meta"`
 	}
 	if len(env.Params) > 0 {
-		if err := json.Unmarshal(env.Params, &params); err != nil {
+		if err := exactjson.Unmarshal(env.Params, &params); err != nil {
 			return nil, false
 		}
 	}

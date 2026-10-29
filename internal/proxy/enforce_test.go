@@ -841,6 +841,88 @@ func TestEnforcingRefusesDuplicateMembers(t *testing.T) {
 	}
 }
 
+// TestEnforcingMatchesKeysExactly: JSON-RPC member names are case-sensitive,
+// so "METHOD" is an unknown member and never the method. Read the way
+// encoding/json reads a struct, each near-miss below would have replaced its
+// exact key: warden would have relayed, permitted or answered on the wrong id.
+func TestEnforcingMatchesKeysExactly(t *testing.T) {
+	f := aattest.New(t, 3)
+	meta := string(mustMarshal(t, f.Meta(t, aattest.Read, aattest.Allowed)))
+	call := func(params string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + `}`
+	}
+	allowedArgs := `{"path":"/data/q3.pdf","mode":"r"}`
+	allowed := `{"name":"read_file","arguments":` + allowedArgs + `,"_meta":` + meta + `}`
+	shadow := `{"name":"read_file","arguments":{"path":"/etc/shadow","mode":"r"}}`
+	for _, tc := range []struct{ name, msg, wantID string }{
+		{"method", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + shadow +
+			`,"METHOD":"tools/list"}`, "1"},
+		{"params", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + shadow +
+			`,"PARAMS":` + allowed + `}`, "1"},
+		{"id", `{"jsonrpc":"2.0","id":1,"ID":3,"method":"tools/call","params":` + shadow + `}`, "1"},
+		{"id of a refused method", `{"jsonrpc":"2.0","id":1,"ID":3,"method":"resources/read","params":{}}`, "1"},
+		{"result", `{"jsonrpc":"2.0","id":7,"RESULT":{}}`, "null"},
+		{"error", `{"jsonrpc":"2.0","id":7,"ERROR":{"code":1,"message":"x"}}`, "null"},
+		{"name", call(`{"name":"list_dir","NAME":"read_file","arguments":` + allowedArgs +
+			`,"_meta":` + meta + `}`), "1"},
+		{"arguments", call(`{"name":"read_file","arguments":{"path":"/etc/shadow","mode":"r"},` +
+			`"ARGUMENTS":` + allowedArgs + `,"_meta":` + meta + `}`), "1"},
+		{"_meta", call(`{"name":"read_file","arguments":` + allowedArgs + `,"_META":` + meta + `}`), "1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRigWith(t, enforcer(f))
+			r.send(t, tc.msg+"\n")
+			// A permitted call after it, so "nothing was forwarded" is proved
+			// by the next message arriving rather than by a timeout.
+			r.send(t, toolCall(t, `2`, aattest.Read, aattest.Allowed,
+				f.Meta(t, aattest.Read, aattest.Allowed)))
+
+			var fwd struct {
+				ID json.RawMessage `json:"id"`
+			}
+			if err := json.Unmarshal([]byte(r.forwarded(t)), &fwd); err != nil {
+				t.Fatalf("forwarded message is not JSON: %v", err)
+			}
+			if string(fwd.ID) != "2" {
+				t.Fatalf("the upstream received id %s; the message was forwarded", fwd.ID)
+			}
+			r.reply(t, `{"jsonrpc":"2.0","id":2,"result":{"content":[]}}`+"\n")
+			if err := r.shutdown(t); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			var resp struct {
+				ID    json.RawMessage `json:"id"`
+				Error *struct {
+					Code int `json:"code"`
+				} `json:"error"`
+			}
+			lines := splitLines(r.clientOut.String())
+			if len(lines) != 2 {
+				t.Fatalf("client received %d messages, want the denial and the reply: %q", len(lines), lines)
+			}
+			if err := json.Unmarshal([]byte(lines[0]), &resp); err != nil {
+				t.Fatalf("the denial is not valid JSON-RPC: %v (%s)", err, lines[0])
+			}
+			if resp.Error == nil || resp.Error.Code != ErrCodeDenied || string(resp.ID) != tc.wantID {
+				t.Errorf("client received %s, want a -32001 denial on id %s", lines[0], tc.wantID)
+			}
+		})
+	}
+}
+
+// TestScanChainMatchesClaimNamesExactly: the unverified pass names the chain
+// in the audit record and feeds the stage-5 gate, so it reads the claims a
+// case-sensitive verifier reads.
+func TestScanChainMatchesClaimNamesExactly(t *testing.T) {
+	payload := b64.EncodeToString([]byte(`{"jti":"a","JTI":"b",` +
+		`"authorization_details":[{"invocation_constraints":{}}],"AUTHORIZATION_DETAILS":[]}`))
+	f := scanChain([]string{"e30." + payload + ".c2ln"})
+	if f.rootJTI != "a" || !f.invocationConstraints {
+		t.Errorf("scanChain = %+v, want root jti \"a\" and the invocation_constraints member seen", f)
+	}
+}
+
 // TestEnforcingRefusesBatch closes a bypass a real client found. inspect
 // reads one JSON-RPC object; a top-level array parsed as neither a tools/call
 // nor an error, so before the frame check a call wrapped in a one-element

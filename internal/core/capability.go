@@ -3,6 +3,8 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // CapabilityType is the authorization_details entry type this specification
@@ -57,7 +59,7 @@ func ParseCapabilities(details []json.RawMessage) (*Capabilities, error) {
 			Type  string                     `json:"type"`
 			Tools map[string]json.RawMessage `json:"tools"`
 		}
-		if err := json.Unmarshal(raw, &entry); err != nil {
+		if err := exactjson.Unmarshal(raw, &entry); err != nil {
 			return nil, fmt.Errorf("core: authorization_details[%d]: %w", i, err)
 		}
 		if entry.Type != CapabilityType {

@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/igorkg/warden/internal/aat/jcs"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // Algorithm is a JWS "alg" header parameter value.
@@ -133,7 +134,7 @@ func Parse(compact string) (*Message, error) {
 	}
 
 	var hdr Header
-	if err := json.Unmarshal(rawHeader, &hdr); err != nil {
+	if err := exactjson.Unmarshal(rawHeader, &hdr); err != nil {
 		return nil, fmt.Errorf("jws: parse header: %w", err)
 	}
 	if err := hdr.check(); err != nil {

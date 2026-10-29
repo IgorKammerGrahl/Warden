@@ -11,6 +11,7 @@ import (
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/aat/jws"
 	"github.com/igorkg/warden/internal/core"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // DefaultMaxStackSize is the value draft §4.3.1 RECOMMENDS for MAX_STACK_SIZE.
@@ -436,7 +437,7 @@ func extractJTI(compact string) (string, error) {
 	var probe struct {
 		JTI *string `json:"jti"`
 	}
-	if err := json.Unmarshal(payload, &probe); err != nil {
+	if err := exactjson.Unmarshal(payload, &probe); err != nil {
 		return "", fmt.Errorf("payload is not valid JSON: %w", err)
 	}
 	if probe.JTI == nil {

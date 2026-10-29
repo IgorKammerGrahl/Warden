@@ -156,6 +156,41 @@ func TestParseRejectsPrivateKeyMaterial(t *testing.T) {
 	}
 }
 
+// TestParseMatchesClaimNamesExactly: every near-miss follows its exact claim,
+// the order in which encoding/json's case-insensitive last-match-wins would
+// have read it. A case-sensitive verifier reads only the exact names, so for
+// warden to read anything else is to verify a different token.
+func TestParseMatchesClaimNamesExactly(t *testing.T) {
+	priv, pub := keypair(t)
+	_, other := keypair(t)
+	c := rootClaims(t, pub)
+	holder, _ := json.Marshal(NewJWK(pub))
+	stranger, _ := json.Marshal(NewJWK(other))
+	payload := `{"jti":"` + c.JTI + `","iss":"` + c.Issuer + `","iat":1741600000,"exp":1741603600,` +
+		`"cnf":{"jwk":` + string(holder) + `,"JWK":` + string(stranger) + `},` +
+		`"del_depth":0,"del_max_depth":3,"authorization_details":[` + capability + `],` +
+		`"JTI":"01957a41-0081-7c20-bf3a-00a0c91e9999","EXP":1741603660,"DEL_MAX_DEPTH":7,` +
+		`"AUTHORIZATION_DETAILS":[]}`
+	compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA, Typ: "JWT"}, []byte(payload), priv)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	tok, err := Parse(compact)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	got := tok.Claims
+	if got.JTI != c.JTI || got.Expires != c.Expires || got.MaxDelegationDepth != c.MaxDelegationDepth ||
+		len(got.AuthorizationDetails) != 1 || got.Confirmation.JWK.X != NewJWK(pub).X {
+		t.Errorf("Parse read %+v (jwk %+v), want the exact claims of %+v", got, got.Confirmation.JWK, c)
+	}
+
+	jti, err := extractJTI(compact)
+	if err != nil || jti != c.JTI {
+		t.Errorf("extractJTI = %q, %v; want the exact jti %q", jti, err, c.JTI)
+	}
+}
+
 func TestJWKPublicKeyRoundTrip(t *testing.T) {
 	_, pub := keypair(t)
 	got, err := NewJWK(pub).PublicKey()

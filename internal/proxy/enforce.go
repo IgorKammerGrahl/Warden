@@ -12,6 +12,7 @@ import (
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/audit"
 	"github.com/igorkg/warden/internal/core"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // JSON-RPC error codes warden returns on its own behalf. Both sit in the
@@ -363,7 +364,7 @@ func decodePayload(compact string, v any) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(payload, v)
+	return exactjson.Unmarshal(payload, v)
 }
 
 // --- the wire error --------------------------------------------------------

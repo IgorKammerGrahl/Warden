@@ -9,6 +9,7 @@ import (
 
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/aat/jws"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // PoPClaims is the proof-of-possession JWT claim set of draft §5.2 Table 4.
@@ -92,7 +93,7 @@ func ParsePoP(compact string) (*PoP, error) {
 	}
 
 	var c PoPClaims
-	if err := json.Unmarshal(msg.Payload, &c); err != nil {
+	if err := exactjson.Unmarshal(msg.Payload, &c); err != nil {
 		return nil, fmt.Errorf("aat: decode PoP claims: %w", err)
 	}
 	if err := c.validate(); err != nil {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/aat/jws"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // DefaultMaxTokenSize is the value draft §4.3.1 RECOMMENDS.
@@ -187,7 +188,7 @@ func Parse(compact string) (*Token, error) {
 	}
 
 	var c Claims
-	if err := json.Unmarshal(msg.Payload, &c); err != nil {
+	if err := exactjson.Unmarshal(msg.Payload, &c); err != nil {
 		return nil, fmt.Errorf("aat: decode claims: %w", err)
 	}
 	// A present-but-empty par_hash is not an absent par_hash; validate sees

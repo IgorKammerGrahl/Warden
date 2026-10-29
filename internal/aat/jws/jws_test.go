@@ -232,6 +232,28 @@ func TestParseRejectsAlg(t *testing.T) {
 	}
 }
 
+// TestParseMatchesHeaderNamesExactly: RFC 7515 header parameter names are
+// case-sensitive, so "ALG" and "CRIT" are unrecognized parameters, ignored,
+// and neither can stand in for alg or crit.
+func TestParseMatchesHeaderNamesExactly(t *testing.T) {
+	for _, tt := range []struct {
+		name, header string
+		wantErr      bool
+	}{
+		{"ALG after alg does not replace it", `{"alg":"none","ALG":"EdDSA"}`, true},
+		{"CRIT is not crit", `{"alg":"EdDSA","CRIT":["exp"]}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			compact := base64.RawURLEncoding.EncodeToString([]byte(tt.header)) +
+				"." + base64.RawURLEncoding.EncodeToString([]byte(`{"a":1}`)) +
+				"." + base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0}, 64))
+			if _, err := Parse(compact); (err != nil) != tt.wantErr {
+				t.Errorf("Parse(header %s) error = %v, want error: %v", tt.header, err, tt.wantErr)
+			}
+		})
+	}
+}
+
 // TestParseRejectsNoneWithEmptySignature is the classic unsecured-JWS attack:
 // header alg:"none" with the signature part empty.
 func TestParseRejectsNoneWithEmptySignature(t *testing.T) {

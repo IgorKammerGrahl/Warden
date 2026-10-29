@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/igorkg/warden/internal/aat/jws"
+	"github.com/igorkg/warden/internal/exactjson"
 )
 
 // ThumbprintURIPrefix is the RFC 9278 JWK Thumbprint URI prefix for SHA-256.
@@ -132,7 +133,7 @@ func checkNoPrivateKeyMaterial(rawCnf json.RawMessage) error {
 	var cnf struct {
 		JWK map[string]json.RawMessage `json:"jwk"`
 	}
-	if err := json.Unmarshal(rawCnf, &cnf); err != nil {
+	if err := exactjson.Unmarshal(rawCnf, &cnf); err != nil {
 		return fmt.Errorf("aat: cnf is not an object: %w", err)
 	}
 	for _, member := range privateJWKMembers {
