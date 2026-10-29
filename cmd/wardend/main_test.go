@@ -68,7 +68,7 @@ const (
 	msgInitialize  = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"warden-e2e","version":"0"}}}`
 	msgInitialized = `{"jsonrpc":"2.0","method":"notifications/initialized"}`
 	msgToolsList   = `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
-	msgCallBound   = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"},"_meta":{"dev.warden/chain":["eyJhbGciOiJFZERTQSJ9.e30.sig-root","eyJhbGciOiJFZERTQSJ9.e30.sig-leaf"],"dev.warden/pop":"eyJhbGciOiJFZERTQSJ9.e30.sig-pop","dev.warden/spec":"draft-niyikiza-oauth-attenuating-agent-tokens-01"}}}`
+	msgCallBound   = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"},"_meta":{"dev.warden/chain":["eyJhbGciOiJFZDI1NTE5In0.e30.sig-root","eyJhbGciOiJFZDI1NTE5In0.e30.sig-leaf"],"dev.warden/pop":"eyJhbGciOiJFZDI1NTE5In0.e30.sig-pop","dev.warden/spec":"draft-niyikiza-oauth-attenuating-agent-tokens-01"}}}`
 	msgCallBare    = `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hello"}}}`
 )
 

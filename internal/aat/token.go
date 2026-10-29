@@ -143,7 +143,7 @@ func Mint(c Claims, key ed25519.PrivateKey) (*Token, error) {
 		return nil, fmt.Errorf("aat: canonicalize claims: %w", err)
 	}
 
-	compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA, Typ: "JWT"}, payload, key)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, payload, key)
 	if err != nil {
 		return nil, err
 	}

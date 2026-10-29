@@ -41,7 +41,7 @@ func mintRaw(t testing.TB, c Claims, key ed25519.PrivateKey) *Token {
 	if err != nil {
 		t.Fatalf("mintRaw: marshal: %v", err)
 	}
-	compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA, Typ: "JWT"}, raw, key)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, raw, key)
 	if err != nil {
 		t.Fatalf("mintRaw: sign: %v", err)
 	}

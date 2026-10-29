@@ -307,7 +307,7 @@ func (c *chain) must() *chain {
 // mutation and the wire enforces an invariant.
 
 type forgeOpts struct {
-	// alg is the protected header alg. "" and "EdDSA" sign normally; "none"
+	// alg is the protected header alg. "" and "Ed25519" sign normally; "none"
 	// emits the empty signature; "HS256" MACs the signing input under the
 	// verifying key's raw public bytes, which is the confusion attack.
 	alg string
@@ -360,7 +360,7 @@ func (c *chain) forge(mut func(m map[string]any), opt forgeOpts) *chain {
 // signRaw builds a compact JWS with no validation at all.
 func signRaw(alg string, payload []byte, key ed25519.PrivateKey, verifyKey *aat.JWK) string {
 	if alg == "" {
-		alg = "EdDSA"
+		alg = "Ed25519"
 	}
 	hdr := mustMarshal(map[string]any{"alg": alg, "typ": "JWT"})
 	input := b64.EncodeToString(hdr) + "." + b64.EncodeToString(payload)
@@ -369,7 +369,7 @@ func signRaw(alg string, payload []byte, key ed25519.PrivateKey, verifyKey *aat.
 		return input + "."
 	case "HS256":
 		// §8.13: MAC the signing input under the public key the verifier would
-		// have used to check an EdDSA signature. A verifier that selects its
+		// have used to check an Ed25519 signature. A verifier that selects its
 		// algorithm from the header accepts this; one that selects from the
 		// key type does not.
 		pub, err := verifyKey.PublicKey()

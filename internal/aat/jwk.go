@@ -88,7 +88,7 @@ func (j *JWK) ThumbprintURI() (string, error) {
 // allowlist: the allowlist says the algorithm is one we accept, this says the
 // algorithm matches the key we are about to verify against.
 var algKeyTypes = map[jws.Algorithm]struct{ Kty, Crv string }{
-	jws.EdDSA: {Kty: "OKP", Crv: "Ed25519"},
+	jws.Ed25519: {Kty: "OKP", Crv: "Ed25519"},
 }
 
 // checkAlgorithm rejects a declared alg that is inconsistent with this key's

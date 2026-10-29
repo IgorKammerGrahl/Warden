@@ -1,6 +1,8 @@
 // Package jws implements the JWS compact serialization (RFC 7515) restricted
-// to Ed25519 (EdDSA, RFC 8037), which AAT draft-01 §3.2 requires every
-// implementation to support.
+// to Ed25519 under its fully-specified alg value "Ed25519" (RFC 9864), which
+// AAT draft-02 §3.2 requires every implementation to support. The polymorphic
+// "EdDSA" of RFC 8037 is deprecated by RFC 9864 and draft-02 forbids accepting
+// it, so it is not on the allowlist.
 //
 // The restriction is deliberate. Draft §8.13 requires an explicit algorithm
 // allowlist, requires alg:"none" to be rejected unconditionally, and requires
@@ -28,12 +30,12 @@ import (
 // Algorithm is a JWS "alg" header parameter value.
 type Algorithm string
 
-// EdDSA is the only algorithm this implementation permits.
-const EdDSA Algorithm = "EdDSA"
+// Ed25519 is the only algorithm this implementation permits.
+const Ed25519 Algorithm = "Ed25519"
 
 // permitted is the §8.13 allowlist. Adding an entry means auditing Sign and
 // Verify, which are written against Ed25519's key and signature sizes.
-var permitted = map[Algorithm]bool{EdDSA: true}
+var permitted = map[Algorithm]bool{Ed25519: true}
 
 // ErrSignature reports a cryptographically invalid signature, as distinct from
 // a malformed token. Callers must not leak the difference to a remote peer.
@@ -122,8 +124,8 @@ func Parse(compact string) (*Message, error) {
 	}
 
 	// RFC 7515 §4: header parameter names MUST be unique. Go's encoding/json
-	// keeps the last duplicate silently, so {"alg":"none","alg":"EdDSA"} would
-	// read as EdDSA here and as none in an implementation that keeps the first.
+	// keeps the last duplicate silently, so {"alg":"none","alg":"Ed25519"} would
+	// read as Ed25519 here and as none in an implementation that keeps the first.
 	// Canonicalizing rejects duplicates (and invalid UTF-8) and is already
 	// tested against RFC 8785's vectors; the output is discarded.
 	// ponytail: reuses jcs rather than a bespoke uniqueness scan. If a header

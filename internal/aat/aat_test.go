@@ -145,7 +145,7 @@ func TestParseRejectsPrivateKeyMaterial(t *testing.T) {
 			if err != nil {
 				t.Fatalf("marshal mutated: %v", err)
 			}
-			compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA}, payload, priv)
+			compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519}, payload, priv)
 			if err != nil {
 				t.Fatalf("Sign: %v", err)
 			}
@@ -171,7 +171,7 @@ func TestParseMatchesClaimNamesExactly(t *testing.T) {
 		`"del_depth":0,"del_max_depth":3,"authorization_details":[` + capability + `],` +
 		`"JTI":"01957a41-0081-7c20-bf3a-00a0c91e9999","EXP":1741603660,"DEL_MAX_DEPTH":7,` +
 		`"AUTHORIZATION_DETAILS":[]}`
-	compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA, Typ: "JWT"}, []byte(payload), priv)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, []byte(payload), priv)
 	if err != nil {
 		t.Fatalf("Sign: %v", err)
 	}
@@ -449,7 +449,7 @@ func TestStructuralRules(t *testing.T) {
 			if err != nil {
 				t.Fatalf("marshal mutated: %v", err)
 			}
-			compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA}, payload, priv)
+			compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519}, payload, priv)
 			if err != nil {
 				t.Fatalf("Sign: %v", err)
 			}
@@ -474,7 +474,7 @@ func TestParseRejectsDuplicateClaims(t *testing.T) {
 	// A second del_depth: encoding/json keeps the last, an implementation that
 	// keeps the first sees a root token where we see a derived one.
 	dup := `{"del_depth":9,` + string(base[1:])
-	compact, err := jws.Sign(jws.Header{Alg: jws.EdDSA}, []byte(dup), priv)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519}, []byte(dup), priv)
 	if err != nil {
 		t.Fatalf("Sign: %v", err)
 	}
