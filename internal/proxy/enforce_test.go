@@ -184,6 +184,26 @@ func TestBindDeniesAmbiguousNumbers(t *testing.T) {
 	denied(t, enforcer(f), aattest.Read, args, f.Meta(t, aattest.Read, aattest.Allowed), "§7 step 7f")
 }
 
+// TestBindDeniesDuplicateArguments: the first case is vector J.9.5 of the -02
+// suite. The decode keeps the last path, which the leaf permits and the PoP
+// committed to, while warden forwards the original bytes, so an upstream that
+// keeps the first would read a file no constraint evaluated.
+func TestBindDeniesDuplicateArguments(t *testing.T) {
+	f := aattest.New(t, 3)
+	meta := f.Meta(t, aattest.Read, aattest.Allowed)
+	for name, args := range map[string]string{
+		"top-level argument (J.9.5)": `{"path":"/etc/shadow","path":"/data/q3.pdf","mode":"r"}`,
+		"inside an argument value":   `{"path":"/data/q3.pdf","mode":"r","x":{"a":1,"a":2}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := denied(t, enforcer(f), aattest.Read, json.RawMessage(args), meta, "draft-02 §8 step 6b")
+			if last := d.trace[len(d.trace)-1]; !strings.Contains(last.Detail, "duplicate") {
+				t.Errorf("denied for %q, want the duplicate member", last.Detail)
+			}
+		})
+	}
+}
+
 // TestDecideDeniesMalformedChain: a token that is not a JWS at all, and a token
 // whose signature has been flipped. Both fail-closed inside §7.
 func TestDecideDeniesMalformedChain(t *testing.T) {
@@ -737,6 +757,85 @@ func TestEnforcingRefusesUnclassified(t *testing.T) {
 			}
 			if recs := r.records(t); len(recs) != 2 || recs[0].Decision != audit.DecisionDeny {
 				t.Errorf("audit does not hold the denial: %+v", recs)
+			}
+		})
+	}
+}
+
+// TestEnforcingRefusesDuplicateMembers covers each place where a repeated
+// member name would let warden decide on one value while the upstream, reading
+// the same forwarded bytes, acts on another. Keeping only the last value, as
+// encoding/json does, warden would relay or permit every one of these.
+func TestEnforcingRefusesDuplicateMembers(t *testing.T) {
+	f := aattest.New(t, 3)
+	meta := string(mustMarshal(t, f.Meta(t, aattest.Read, aattest.Allowed)))
+	call := func(params string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + params + `}`
+	}
+	allowed := `{"name":"read_file","arguments":{"path":"/data/q3.pdf","mode":"r"},"_meta":` + meta + `}`
+	shadow := `{"name":"read_file","arguments":{"path":"/etc/shadow","mode":"r"}}`
+	for _, tc := range []struct{ name, msg string }{
+		{"method", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + shadow +
+			`,"method":"tools/list"}`},
+		{"params", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + shadow +
+			`,"params":` + allowed + `}`},
+		{"params.name", call(`{"name":"list_dir","name":"read_file",` +
+			`"arguments":{"path":"/data/q3.pdf","mode":"r"},"_meta":` + meta + `}`)},
+		{"params.arguments", call(`{"name":"read_file","arguments":{"path":"/etc/shadow","mode":"r"},` +
+			`"arguments":{"path":"/data/q3.pdf","mode":"r"},"_meta":` + meta + `}`)},
+		{"an argument (J.9.5)", call(`{"name":"read_file",` +
+			`"arguments":{"path":"/etc/shadow","path":"/data/q3.pdf","mode":"r"},"_meta":` + meta + `}`)},
+		{"inside an argument value", call(`{"name":"read_file",` +
+			`"arguments":{"path":"/data/q3.pdf","mode":"r","x":{"a":1,"a":2}},"_meta":` + meta + `}`)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRigWith(t, enforcer(f))
+			r.send(t, tc.msg+"\n")
+			// A permitted call after it, so "nothing was forwarded" is proved
+			// by the next message arriving rather than by a timeout.
+			r.send(t, toolCall(t, `2`, aattest.Read, aattest.Allowed,
+				f.Meta(t, aattest.Read, aattest.Allowed)))
+
+			var fwd struct {
+				ID json.RawMessage `json:"id"`
+			}
+			if err := json.Unmarshal([]byte(r.forwarded(t)), &fwd); err != nil {
+				t.Fatalf("forwarded message is not JSON: %v", err)
+			}
+			if string(fwd.ID) != "2" {
+				t.Fatalf("the upstream received id %s; the message with a duplicate member was forwarded", fwd.ID)
+			}
+			r.reply(t, `{"jsonrpc":"2.0","id":2,"result":{"content":[]}}`+"\n")
+			if err := r.shutdown(t); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			var resp struct {
+				ID    json.RawMessage `json:"id"`
+				Error *struct {
+					Code int               `json:"code"`
+					Data map[string]string `json:"data"`
+				} `json:"error"`
+			}
+			lines := splitLines(r.clientOut.String())
+			if len(lines) != 2 {
+				t.Fatalf("client received %d messages, want the denial and the reply: %q", len(lines), lines)
+			}
+			if err := json.Unmarshal([]byte(lines[0]), &resp); err != nil {
+				t.Fatalf("the denial is not valid JSON-RPC: %v (%s)", err, lines[0])
+			}
+			if resp.Error == nil || resp.Error.Code != ErrCodeDenied || string(resp.ID) != "null" {
+				t.Fatalf("client received %s, want a -32001 denial on a null id", lines[0])
+			}
+			if resp.Error.Data["stage"] != "frame" || !strings.Contains(resp.Error.Data["ref"], "step 6b") {
+				t.Errorf("denial data = %v, want stage frame citing step 6b", resp.Error.Data)
+			}
+			recs := r.records(t)
+			if len(recs) != 2 || recs[0].Decision != audit.DecisionDeny {
+				t.Fatalf("audit does not hold the denial: %+v", recs)
+			}
+			if last := recs[0].Trace[len(recs[0].Trace)-1]; !strings.Contains(last.Detail, "duplicate") {
+				t.Errorf("denied for %q, want the duplicate member", last.Detail)
 			}
 		})
 	}

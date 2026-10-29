@@ -282,6 +282,14 @@ func (d *decision) bind(rawArgs json.RawMessage, meta map[string]json.RawMessage
 		// checked. Refusing the ambiguity is the only reading under which
 		// "the args the constraints are checked against are the request's
 		// args" stays true. See jcs.CheckNumbers.
+		//
+		// A repeated member name is the same gap by another route: the decode
+		// keeps the last value, the upstream may read the first. The relay
+		// already refuses it at the frame (duplicateMember); this covers every
+		// other caller of Decide.
+		if err := jcs.CheckDuplicates(rawArgs); err != nil {
+			return b, core.Deny("§7 step 6b, draft-02 §8 step 6b", "proxy: params.arguments: %w", err)
+		}
 		if err := jcs.CheckNumbers(rawArgs); err != nil {
 			return b, core.Deny("§7 step 7f", "proxy: params.arguments: %w", err)
 		}

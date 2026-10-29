@@ -264,6 +264,30 @@ func TestCanonicalizeRejects(t *testing.T) {
 	}
 }
 
+func TestCheckDuplicates(t *testing.T) {
+	for _, tt := range []struct {
+		name, input string
+		wantErr     bool
+	}{
+		{"duplicate keys", `{"a":1,"a":2}`, true},
+		{"duplicate keys nested", `{"x":{"y":{"a":1,"a":2}}}`, true},
+		{"duplicate keys in array element", `[{"a":1},{"b":1,"b":2}]`, true},
+		{"same name in sibling objects", `{"x":{"a":1},"y":{"a":2}}`, false},
+		{"no objects", `[1,"a",null]`, false},
+		// A number with no binary64 value is not a duplicate; refusing it is
+		// CheckNumbers' job, and reporting it here would hide the real one.
+		{"overflowing number beside a duplicate", `{"n":1e400,"a":1,"a":2}`, true},
+		{"overflowing number alone", `{"n":1e400}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckDuplicates([]byte(tt.input))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("CheckDuplicates(%s) = %v, want error: %v", tt.input, err, tt.wantErr)
+			}
+		})
+	}
+}
+
 // Canonicalizing canonical output must be a no-op. Any drift here means the
 // serializer and the parser disagree, which would break signatures.
 func TestCanonicalizeIdempotent(t *testing.T) {

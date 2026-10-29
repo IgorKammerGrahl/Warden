@@ -18,6 +18,7 @@
 package proxy
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/audit"
 )
 
@@ -163,6 +165,14 @@ func (p *Proxy) clientToServer(cr *stampReader) error {
 			return p.endOfStream("client", err)
 		}
 		t0 := cr.firstByte()
+
+		// Before inspect, whose decode keeps the last of a repeated member name.
+		if p.Enforce != nil {
+			if err := duplicateMember(raw); err != nil {
+				p.denyDuplicate(err, t0)
+				continue
+			}
+		}
 
 		// Inspect a copy; forward the original bytes. Never the other way
 		// round: re-serializing a decoded message reorders object members
@@ -564,11 +574,6 @@ func methodOf(raw []byte) (string, json.RawMessage) {
 // Passthrough is unchanged: §3.1 makes M1 the one mode that does not shape
 // traffic, and there is no enforcement in it to bypass.
 func (p *Proxy) denyUnclassified(raw []byte, t0 time.Time) {
-	p.mu.Lock()
-	p.seq++
-	corr := "c" + strconv.FormatUint(p.seq, 10)
-	p.mu.Unlock()
-
 	// A batch is called by name because it is the one unclassifiable shape a
 	// well-behaved client sends on purpose, and "warden does not open batches"
 	// is a different thing for an operator to read than "warden could not
@@ -594,7 +599,69 @@ func (p *Proxy) denyUnclassified(raw []byte, t0 time.Time) {
 			id = mid
 		}
 	}
-	const ref = "ARCHITECTURE §3.2"
+	p.denyFrame(t0, id, "ARCHITECTURE §3.2", detail)
+}
+
+// duplicateMember reports a member name repeated where warden reads a client
+// message: the envelope of every message, and anywhere inside the params of a
+// tools/call. encoding/json keeps the last of a repeated name and warden
+// forwards the original bytes, so an upstream that keeps the first would act on
+// a method, a tool or an argument that warden never decided about.
+func duplicateMember(raw []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return nil // not an object; inspect refuses it as unclassifiable
+	}
+	seen := map[string]bool{}
+	var method string
+	var params json.RawMessage
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		key, _ := tok.(string)
+		if seen[key] {
+			return fmt.Errorf("the message carries member %q more than once", key)
+		}
+		seen[key] = true
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return err
+		}
+		switch key {
+		case "method":
+			_ = json.Unmarshal(v, &method)
+		case "params":
+			params = v
+		}
+	}
+	if method == "tools/call" && len(params) > 0 {
+		if err := jcs.CheckDuplicates(params); err != nil {
+			return fmt.Errorf("params: %w", err)
+		}
+	}
+	return nil
+}
+
+// denyDuplicate refuses a message duplicateMember flagged. The id is null for
+// the reason denyUnclassified gives: the id may itself be the repeated member,
+// and warden will not claim to have read a value the message states twice.
+func (p *Proxy) denyDuplicate(err error, t0 time.Time) {
+	p.denyFrame(t0, json.RawMessage("null"), "§7 step 6b, draft-02 §8 step 6b",
+		"duplicate member refused: "+err.Error()+"; warden decides on the last of a repeated "+
+			"name and forwards the original bytes, so an upstream that reads the first would "+
+			"act on a value no check evaluated")
+}
+
+// denyFrame answers and records a refusal made before the message reached the
+// pipeline.
+func (p *Proxy) denyFrame(t0 time.Time, id json.RawMessage, ref, detail string) {
+	p.mu.Lock()
+	p.seq++
+	corr := "c" + strconv.FormatUint(p.seq, 10)
+	p.mu.Unlock()
 	c := &call{corr: corr, t0: t0, dec: &decision{
 		stage: "frame", ref: ref,
 		trace: []audit.Step{{Stage: "frame", Ref: ref, Outcome: "deny", Detail: detail}},

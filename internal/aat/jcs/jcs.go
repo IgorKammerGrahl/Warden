@@ -74,6 +74,25 @@ func Canonicalize(data []byte) ([]byte, error) {
 	return appendValue(make([]byte, 0, len(data)), v)
 }
 
+// CheckDuplicates reports a property name repeated within one object, at any
+// depth of the JSON value in data. It is decodeValue's duplicate check without
+// the serialization, for a caller that has to refuse an ambiguous document but
+// has no use for its canonical form.
+//
+// UseNumber is not incidental: without it the decoder converts every number to
+// a float64 and fails on 1e400, so a document would be refused for a number
+// before its member names were ever looked at.
+func CheckDuplicates(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
+		return fmt.Errorf("jcs: %w", err)
+	}
+	_, err = decodeValue(dec, tok, 0)
+	return err
+}
+
 // decodeValue builds the value tree from the token stream. It uses Token()
 // rather than Unmarshal for two reasons: UseNumber preserves the literal so the
 // float conversion happens here, and duplicate property names are visible —
