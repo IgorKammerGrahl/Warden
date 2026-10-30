@@ -75,6 +75,10 @@ type Claims struct {
 	MaxDelegationDepth   int               `json:"del_max_depth"`
 	ParentHash           string            `json:"par_hash,omitempty"`
 	AuthorizationDetails []json.RawMessage `json:"authorization_details"`
+	// Audience is the OPTIONAL aud claim, kept raw: draft-02 step 6c, not
+	// claim parsing, checks that it is a string or an array of strings, and
+	// that one of its values identifies the enforcement point.
+	Audience json.RawMessage `json:"aud,omitempty"`
 }
 
 // requiredClaims are the members marked REQUIRED in Table 1. par_hash is

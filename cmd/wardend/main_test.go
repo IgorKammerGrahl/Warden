@@ -458,27 +458,36 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 // -require-pop-audience is on by default exactly when there is one. Asking for
 // it without an identifier is a startup error, since nothing could satisfy it.
 func TestAudienceFlags(t *testing.T) {
+	const id = "https://tools.example.com"
 	for _, tc := range []struct {
-		name    string
-		flags   audienceFlags
-		want    bool
-		wantErr bool
+		name             string
+		flags            audienceFlags
+		wantPoP, wantErr bool
+		wantChain        bool
 	}{
-		{"no identifier, flag left alone", audienceFlags{requirePoP: true}, false, false},
-		{"no identifier, flag set false", audienceFlags{requirePoPGiven: true}, false, false},
-		{"no identifier, flag set true", audienceFlags{requirePoP: true, requirePoPGiven: true}, false, true},
-		{"identifier, flag left alone", audienceFlags{identifier: "https://tools.example.com", requirePoP: true}, true, false},
-		{"identifier, flag set false", audienceFlags{identifier: "https://tools.example.com", requirePoPGiven: true}, false, false},
+		{"no identifier, flags left alone", audienceFlags{requirePoP: true}, false, false, false},
+		{"no identifier, pop flag set false", audienceFlags{requirePoPGiven: true}, false, false, false},
+		{"no identifier, pop flag set true", audienceFlags{requirePoP: true, requirePoPGiven: true}, false, true, false},
+		{"no identifier, chain flag set", audienceFlags{requirePoP: true, requireChain: true}, false, true, false},
+		{"identifier, flags left alone", audienceFlags{identifier: id, requirePoP: true}, true, false, false},
+		{"identifier, pop flag set false", audienceFlags{identifier: id, requirePoPGiven: true}, false, false, false},
+		{"identifier, chain flag set", audienceFlags{identifier: id, requirePoP: true, requireChain: true}, true, false, true},
 	} {
-		got, err := tc.flags.resolve()
-		if got != tc.want || (err != nil) != tc.wantErr {
-			t.Errorf("%s: resolve = %t, %v; want %t, error %t", tc.name, got, err, tc.want, tc.wantErr)
+		pop, chain, err := tc.flags.resolve()
+		if pop != tc.wantPoP || chain != tc.wantChain || (err != nil) != tc.wantErr {
+			t.Errorf("%s: resolve = %t, %t, %v; want %t, %t, error %t",
+				tc.name, pop, chain, err, tc.wantPoP, tc.wantChain, tc.wantErr)
 		}
 	}
 	err := run([]string{"-audit", "-", "-trust-anchors", "/dev/null", "-require-pop-audience=true", os.Args[0]},
 		strings.NewReader(""), io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "needs -audience") {
 		t.Errorf("run = %v, want the startup error for -require-pop-audience without -audience", err)
+	}
+	err = run([]string{"-audit", "-", "-trust-anchors", "/dev/null", "-require-chain-audience", os.Args[0]},
+		strings.NewReader(""), io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-require-chain-audience needs -audience") {
+		t.Errorf("run = %v, want the startup error for -require-chain-audience without -audience", err)
 	}
 }
 

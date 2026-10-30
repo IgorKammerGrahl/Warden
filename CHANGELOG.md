@@ -53,8 +53,26 @@
   wardend: -require-pop-audience=true needs -audience: an aat_aud identifies this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), and none is configured; set -audience <identifier>, or drop -require-pop-audience
   ```
 
+  A token that carries `aud` must now name this enforcement point too
+  (draft-02 step 6c), by the same exact comparison with `-audience`, so with
+  no `-audience` such a token is refused. The new `-require-chain-audience`,
+  off by default, also refuses a chain in which no token carries `aud`.
+
+  | Flags | Chain with no `aud` | A token with `aud` X | A token with another `aud` |
+  |---|---|---|---|
+  | neither | accepted | refused | refused |
+  | `-audience X` | accepted | accepted | refused |
+  | `-audience X -require-chain-audience` | refused | accepted | refused |
+  | `-require-chain-audience` without `-audience` | refused at startup | | |
+
+  The startup error:
+
+  ```
+  wardend: -require-chain-audience needs -audience: an aud identifies this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), and none is configured; set -audience <identifier>, or drop -require-chain-audience
+  ```
+
   At startup wardend logs the policy in effect, for example
-  `audience policy: identifier="https://tools.example.com" require_pop_aud=true`.
+  `audience policy: identifier="https://tools.example.com" require_pop_aud=true require_chain_aud=false`.
 
 ### Security
 

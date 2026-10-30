@@ -8,7 +8,7 @@ commit as any change to the order or to an open item.
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline | by verdict 211 PASS / 18 FAIL; by verdict and step 192 PASS, 18 verdict FAIL, 19 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
+| Baseline | by verdict 215 PASS / 14 FAIL; by verdict and step 196 PASS, 14 verdict FAIL, 19 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
 
 ## Rules
 
@@ -34,7 +34,8 @@ commit as any change to the order or to an open item.
 | `feat/draft-02` | `c022f3b`, `cbb65bb` | The suite vendored in `interop/vectors/testdata/` (Apache-2.0, with LICENSE and NOTICE); the ratchet |
 | `feat/draft-02` | `5e614be` | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
 | `feat/draft-02` | `08f7365` | Phase 3 step 3: `aat_hash` required and checked at 7c; a present `aat_aud` must identify the enforcement point, with `-require-pop-audience` as a separate policy (CHANGELOG, Breaking changes); admissible numbers in `hta`; no JCS requirement on the PoP; 7a-7b ahead of step 6. J.6.4 and J.20.7 agree; J.20.14 and J.20.17 now agree on the step too |
-| `feat/draft-02` | the well-formedness commit | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
+| `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
+| `feat/draft-02` | the chain-audience commit | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block ends here; nonce and `jti` (step 6) are next |
 
 ## Phase 2: harness (done)
 

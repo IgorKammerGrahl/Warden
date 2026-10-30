@@ -66,6 +66,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 			"Set it when more than one enforcement point accepts the same chains, or a PoP captured here replays at the others")
 	requirePoPAud := fs.Bool("require-pop-audience", true,
 		"refuse a PoP that carries no aat_aud (step 7d); on by default when -audience is set, and an error without it")
+	requireChainAud := fs.Bool("require-chain-audience", false,
+		"refuse a chain in which no token carries aud (step 6c); needs -audience. A token that carries aud is checked against -audience either way")
 	maxDepth := fs.Int("max-delegation-depth", 8,
 		"the deployment's MAX_DELEGATION_DEPTH (§4.3); the draft recommends no value, topology decides")
 	maxLifetime := fs.Duration("max-token-lifetime", 90*24*time.Hour,
@@ -93,6 +95,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		identifier:      *audience,
 		requirePoP:      *requirePoPAud,
 		requirePoPGiven: given["require-pop-audience"],
+		requireChain:    *requireChainAud,
 	}
 	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, aud, *maxDepth, *maxLifetime, logger.Printf)
 	if err != nil {
@@ -100,7 +103,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 	if enforcer != nil {
 		v := enforcer.Verifier
-		logger.Printf("audience policy: identifier=%q require_pop_aud=%t", v.Audience, v.RequirePoPAudience)
+		logger.Printf("audience policy: identifier=%q require_pop_aud=%t require_chain_aud=%t",
+			v.Audience, v.RequirePoPAudience, v.RequireChainAudience)
 	}
 
 	var auditOut io.Writer = stderr
@@ -184,7 +188,7 @@ func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, 
 		return nil, fmt.Errorf("-max-token-lifetime is %s; §4.4 requires a finite positive bound, "+
 			"and \"unlimited\" is not one of the values it offers", maxLifetime)
 	}
-	requirePoP, err := aud.resolve()
+	requirePoP, requireChain, err := aud.resolve()
 	if err != nil {
 		return nil, err
 	}
@@ -200,35 +204,44 @@ func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, 
 				MaxIATSkew:         30, // §4.4 RECOMMENDED
 				MaxTokenLifetime:   int64(maxLifetime.Seconds()),
 			},
-			PoPSkew:            aat.DefaultPoPSkew,
-			Audience:           aud.identifier,
-			RequirePoPAudience: requirePoP,
+			PoPSkew:              aat.DefaultPoPSkew,
+			Audience:             aud.identifier,
+			RequirePoPAudience:   requirePoP,
+			RequireChainAudience: requireChain,
 		},
 	}, nil
 }
 
-// audienceFlags is how -audience and -require-pop-audience arrived. Whether the
-// require flag was given at all matters: left alone, it is on exactly when
-// there is an identifier to compare an aat_aud with.
+// audienceFlags is how -audience and the two -require-*-audience flags
+// arrived. Whether -require-pop-audience was given at all matters: left alone,
+// it is on exactly when there is an identifier to compare an aat_aud with.
+// -require-chain-audience is off unless given.
 type audienceFlags struct {
 	identifier      string
 	requirePoP      bool
 	requirePoPGiven bool
+	requireChain    bool
 }
 
-// resolve returns whether a PoP must carry aat_aud. Asking for that with no
-// identifier is refused rather than ignored: no aat_aud could pass, so every
-// call would be denied, and the operator meant something else.
-func (a audienceFlags) resolve() (requirePoP bool, err error) {
-	if a.identifier == "" {
-		if a.requirePoPGiven && a.requirePoP {
-			return false, errors.New("-require-pop-audience=true needs -audience: an aat_aud identifies " +
-				"this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), " +
-				"and none is configured; set -audience <identifier>, or drop -require-pop-audience")
-		}
-		return false, nil
+// resolve returns whether a PoP must carry aat_aud and whether a chain must
+// carry aud. Asking for either with no identifier is refused rather than
+// ignored: nothing could pass, so every call would be denied, and the operator
+// meant something else.
+func (a audienceFlags) resolve() (requirePoP, requireChain bool, err error) {
+	if a.identifier != "" {
+		return a.requirePoP, a.requireChain, nil
 	}
-	return a.requirePoP, nil
+	if a.requirePoPGiven && a.requirePoP {
+		return false, false, errors.New("-require-pop-audience=true needs -audience: an aat_aud identifies " +
+			"this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), " +
+			"and none is configured; set -audience <identifier>, or drop -require-pop-audience")
+	}
+	if a.requireChain {
+		return false, false, errors.New("-require-chain-audience needs -audience: an aud identifies " +
+			"this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), " +
+			"and none is configured; set -audience <identifier>, or drop -require-chain-audience")
+	}
+	return false, false, nil
 }
 
 // loadAnchors reads the trust anchors: a JSON array of {"iss": <issuer URI>,

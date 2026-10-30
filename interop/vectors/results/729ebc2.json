@@ -912,7 +912,10 @@
     "verdict": "PERMIT"
   },
   "J.27.5": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "6c",
+    "ref": "draft-02 §8 step 6c",
+    "detail": "aat: chain[1] aud \"https://other.example.com\" does not identify this enforcement point \"https://tools.example.com\" (draft-02 §8 step 6c)"
   },
   "J.27.6": {
     "verdict": "PERMIT"
@@ -951,10 +954,16 @@
     "detail": "aat: PoP carries no aat_aud, and this enforcement point requires PoP audience binding (§7 step 7d)"
   },
   "J.6.10": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "6c",
+    "ref": "draft-02 §8 step 6c",
+    "detail": "aat: no token in the chain carries aud, and this enforcement point requires chain audience restriction (draft-02 §8 step 6c)"
   },
   "J.6.11": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "6c",
+    "ref": "draft-02 §8 step 6c",
+    "detail": "aat: chain[0] aud [\"https://tools.example.com\",7] is not a string or an array of strings (draft-02 §8 step 6c)"
   },
   "J.6.2": {
     "verdict": "DENY",
@@ -984,7 +993,10 @@
     "verdict": "PERMIT"
   },
   "J.6.9": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "6c",
+    "ref": "draft-02 §8 step 6c",
+    "detail": "aat: chain[0] aud \"https://other.example.com\" does not identify this enforcement point \"https://tools.example.com\" (draft-02 §8 step 6c)"
   },
   "J.7.1": {
     "verdict": "DENY",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,11 @@ type Verifier struct {
 	// configured, so a PoP that carries aat_aud identifies nothing and is
 	// refused.
 	Audience string
+
+	// RequireChainAudience refuses a chain in which no token carries aud
+	// (step 6c). A token that carries one is checked against Audience either
+	// way. Like RequirePoPAudience it needs Audience.
+	RequireChainAudience bool
 
 	// RequirePoPAudience refuses a PoP without aat_aud (step 7d). A present
 	// aat_aud must identify the enforcement point whatever this says; the
@@ -168,6 +174,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	// 4b1-4b5 are enforced inside Parse, which every token here goes through
 	// after its signature verifies.
 	parentTok, parentDom := rootTok, rootDom
+	toks := []*Token{rootTok} // every verified token, for step 6c
 	for i := 1; i < len(chain); i++ {
 		// 4a, 4b: the child is signed by the parent's holder key, so choosing
 		// that key is what step 4 does and why the loop cannot be reordered.
@@ -212,6 +219,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 			rep.SameScope = append(rep.SameScope, i)
 		}
 		parentTok, parentDom = childTok, childDom
+		toks = append(toks, childTok)
 	}
 
 	// Step 5.
@@ -235,6 +243,11 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	}
 	// Step 6b.
 	if err := leafDom.Caps.CheckInvocation(tool, args); err != nil {
+		return rep, err
+	}
+
+	// Step 6c.
+	if err := v.checkChainAudience(toks); err != nil {
 		return rep, err
 	}
 
@@ -397,6 +410,38 @@ func projectClaims(t Claims) (*core.Token, error) {
 }
 
 // verifyPoP is §7 step 7 and the §5.3 rejection list (I6).
+// checkChainAudience is step 6c. Every aud in the chain is checked, so a
+// holder further down need not know where the chain will be presented: one
+// token naming another enforcement point is enough to refuse it here.
+func (v *Verifier) checkChainAudience(toks []*Token) error {
+	carried := false
+	for i, tok := range toks {
+		if tok.Claims.Audience == nil {
+			continue
+		}
+		carried = true
+		var values []string
+		var one string
+		if err := json.Unmarshal(tok.Claims.Audience, &one); err == nil {
+			values = []string{one}
+		} else if err := json.Unmarshal(tok.Claims.Audience, &values); err != nil || values == nil {
+			return core.DenyAt("6c", "draft-02 §8 step 6c",
+				"aat: chain[%d] aud %s is not a string or an array of strings", i, tok.Claims.Audience)
+		}
+		// Exact comparison (draft-02 §3.2). With no identifier configured,
+		// no value identifies this enforcement point.
+		if v.Audience == "" || !slices.Contains(values, v.Audience) {
+			return core.DenyAt("6c", "draft-02 §8 step 6c",
+				"aat: chain[%d] aud %s does not identify this enforcement point %q", i, tok.Claims.Audience, v.Audience)
+		}
+	}
+	if !carried && v.RequireChainAudience {
+		return core.DenyAt("6c", "draft-02 §8 step 6c",
+			"aat: no token in the chain carries aud, and this enforcement point requires chain audience restriction")
+	}
+	return nil
+}
+
 // verifyPoPSignature is steps 7a and 7b: the PoP verifies under the leaf
 // holder's key, and only then are its claims parsed.
 func verifyPoPSignature(compact string, leaf *Token) (*PoP, error) {

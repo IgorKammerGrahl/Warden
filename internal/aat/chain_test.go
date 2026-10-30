@@ -875,6 +875,46 @@ func TestPoPHTANumbersAreAdmissible(t *testing.T) {
 	}
 }
 
+// TestChainAudience is draft-02 step 6c: every token that carries aud must
+// name this enforcement point, by exact comparison, with a string or an array
+// of strings; and an enforcement point that requires a chain audience refuses
+// a chain where no token carries one.
+func TestChainAudience(t *testing.T) {
+	const here = "https://tools.example.com"
+	for _, tc := range []struct {
+		name     string
+		hop      int
+		aud      string // raw JSON; "" leaves the claim out
+		audience string // Verifier.Audience
+		require  bool   // RequireChainAudience
+		want     string // the step of the denial, "" for PERMIT
+	}{
+		{"leaf names this enforcement point", 2, `"` + here + `"`, here, false, ""},
+		{"root names it in an array", 0, `["https://elsewhere.example","` + here + `"]`, here, true, ""},
+		{"no aud, not required", 0, "", here, false, ""},
+		{"a middle token names another enforcement point", 1, `"https://elsewhere.example"`, here, false, "6c"},
+		{"array with a non-string value", 2, `["` + here + `",1]`, here, false, "6c"},
+		{"aud is null", 2, `null`, here, false, "6c"},
+		{"aud is a number", 2, `7`, here, false, "6c"},
+		{"no aud, required", 0, "", here, true, "6c"},
+		{"aud present, no identifier configured", 2, `"` + here + `"`, "", false, "6c"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChainFixture(t)
+			if tc.aud != "" {
+				f.hops[tc.hop].claims.Audience = json.RawMessage(tc.aud)
+			}
+			chain := f.mint(t)
+			v := f.verifier()
+			v.Audience, v.RequireChainAudience = tc.audience, tc.require
+			err := v.Verify(chain, "read_file", goodArgs, f.pop(t, chain, "read_file", goodArgs))
+			if got := core.StepOf(err); (err == nil) != (tc.want == "") || got != tc.want {
+				t.Errorf("Verify error = %v, step %q; want step %q", err, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestPoPAudienceBindingWhenRequired(t *testing.T) {
 	f := newChainFixture(t)
 	chain := f.mint(t)

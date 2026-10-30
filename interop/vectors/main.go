@@ -220,6 +220,11 @@ func decide(s suite, v vector) (result, string) {
 				ver.RequirePoPAudience = true
 				mapping = append(mapping, "require_pop_aud -> Verifier.RequirePoPAudience")
 			}
+		case "require_chain_aud":
+			if string(v.Policy[key]) == "true" {
+				ver.RequireChainAudience = true
+				mapping = append(mapping, "require_chain_aud -> Verifier.RequireChainAudience")
+			}
 		default:
 			mapping = append(mapping, fmt.Sprintf("%s=%s -> not mapped (no counterpart yet)", key, v.Policy[key]))
 		}
