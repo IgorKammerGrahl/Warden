@@ -4,8 +4,6 @@
 
 ### Security
 
-> **DRAFT**: placeholder wording; the maintainer writes the final text.
-
 - **Repeated JSON member names** (76e0a76). Previously, in enforcing mode,
   warden decided on the last occurrence of a repeated member name and
   forwarded the original bytes, so an upstream that reads the first occurrence
