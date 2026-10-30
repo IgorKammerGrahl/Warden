@@ -63,7 +63,7 @@ func instances(t *testing.T) map[string][]*Constraint {
 	byType := map[string][]string{
 		TypeExact:    {`{"constraint_type":"exact","value":1}`, `{"constraint_type":"exact","value":"a"}`, `{"constraint_type":"exact","value":true}`},
 		TypeRange:    {`{"constraint_type":"range","min":0,"max":10}`, `{"constraint_type":"range","min":0}`, `{"constraint_type":"range"}`},
-		TypeOneOf:    {`{"constraint_type":"one_of","values":[1,2]}`, `{"constraint_type":"one_of","values":[]}`},
+		TypeOneOf:    {`{"constraint_type":"one_of","values":[1,2]}`}, // draft-02 §3.4: never empty
 		TypeNotOneOf: {`{"constraint_type":"not_one_of","excluded":[1,2]}`, `{"constraint_type":"not_one_of","excluded":[]}`},
 		TypeContains: {`{"constraint_type":"contains","required":[1]}`, `{"constraint_type":"contains","required":[]}`},
 		TypeSubset:   {`{"constraint_type":"subset","allowed":[1,2]}`, `{"constraint_type":"subset","allowed":[]}`},
@@ -341,7 +341,6 @@ func TestCheck(t *testing.T) {
 
 		{`{"constraint_type":"one_of","values":[1,"a"]}`, "a", true},
 		{`{"constraint_type":"one_of","values":[1,"a"]}`, "b", false},
-		{`{"constraint_type":"one_of","values":[]}`, float64(1), false},
 
 		{`{"constraint_type":"not_one_of","excluded":[1]}`, float64(2), true},
 		{`{"constraint_type":"not_one_of","excluded":[1]}`, float64(1), false},
@@ -402,6 +401,14 @@ func TestParseFailsClosed(t *testing.T) {
 		{"values is null", `{"constraint_type":"one_of","values":null}`},
 		{"min is not a number", `{"constraint_type":"range","min":"0"}`},
 		{"min_inclusive is not a boolean", `{"constraint_type":"range","min":0,"min_inclusive":"no"}`},
+		// Draft-02 §3.4 well-formedness (steps 3n and 4o).
+		{"one_of with no values", `{"constraint_type":"one_of","values":[]}`},
+		{"min greater than max", `{"constraint_type":"range","min":5,"max":1}`},
+		{"min is null", `{"constraint_type":"range","min":null}`},
+		{"max is null", `{"constraint_type":"range","max":null}`},
+		{"min_inclusive is null", `{"constraint_type":"range","min":0,"min_inclusive":null}`},
+		{"min_inclusive without min", `{"constraint_type":"range","max":5,"min_inclusive":true}`},
+		{"max_inclusive without max", `{"constraint_type":"range","min":0,"max_inclusive":false}`},
 		{"empty all", `{"constraint_type":"all","constraints":[]}`},
 		{"empty any", `{"constraint_type":"any","constraints":[]}`},
 		{"unrecognized nested type", `{"constraint_type":"all","constraints":[{"constraint_type":"nope"}]}`},
@@ -413,6 +420,14 @@ func TestParseFailsClosed(t *testing.T) {
 				t.Errorf("must reject %s, got %+v", tc.src, c)
 			}
 		})
+	}
+}
+
+// TestParseAcceptsEmptyRange: equal bounds with an exclusive flag describe an
+// empty interval, which draft-02 §3.4 still counts as well-formed.
+func TestParseAcceptsEmptyRange(t *testing.T) {
+	if _, err := ParseConstraint([]byte(`{"constraint_type":"range","min":5,"max":5,"min_inclusive":false}`)); err != nil {
+		t.Errorf("ParseConstraint rejected an empty range: %v", err)
 	}
 }
 

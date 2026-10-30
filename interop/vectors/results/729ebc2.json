@@ -1101,7 +1101,10 @@
     "detail": "aat: root: core: tool \"set_level\": argument \"level\": constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint: tree deeper than MAX_CONSTRAINT_DEPTH (32) (§3.4 MAX_CONSTRAINT_DEPTH)"
   },
   "J.8.17": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint one_of: values must be a non-empty array (§3.4)"
   },
   "J.8.18": {
     "verdict": "DENY",
@@ -1125,13 +1128,16 @@
     "detail": "aat: root: core: tool \"export\": argument \"format\": constraint range: max: must be a JSON number: json: cannot unmarshal string into Go value of type float64 (§3.4 range)"
   },
   "J.8.21": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4 range",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint range: min_inclusive is present without min (§3.4 range)"
   },
   "J.8.22": {
     "verdict": "DENY",
     "step": "3n",
-    "ref": "§7",
-    "detail": "aat: root: core: tool \"set_level\": argument \"level\": constraint range: min_inclusive: json: cannot unmarshal string into Go value of type bool"
+    "ref": "§3.4 range",
+    "detail": "aat: root: core: tool \"set_level\": argument \"level\": constraint range: min_inclusive: must be a JSON boolean: json: cannot unmarshal string into Go value of type bool (§3.4 range)"
   },
   "J.8.23": {
     "verdict": "DENY",
@@ -1140,7 +1146,10 @@
     "detail": "aat: root: core: tool \"read_text_file\": argument \"path\": constraint exact: unrecognized member \"optional\" (§3.4)"
   },
   "J.8.24": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "4o",
+    "ref": "§3.4 range",
+    "detail": "aat: chain[1]: core: tool \"search_index\": argument \"limit\": constraint range: min 50 is greater than max 20 (§3.4 range)"
   },
   "J.8.3": {
     "verdict": "DENY",
@@ -1161,7 +1170,10 @@
     "detail": "aat: root: core: tool \"export\": argument \"format\": constraint: unrecognized constraint_type \"no_such_type\" (§3.5.2)"
   },
   "J.8.6": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4 range",
+    "detail": "aat: root: core: tool \"export\": argument \"limit\": constraint range: min 10 is greater than max 5 (§3.4 range)"
   },
   "J.8.7": {
     "verdict": "DENY",

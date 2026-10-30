@@ -182,6 +182,11 @@ func parseConstraint(raw []byte, depth int) (*Constraint, error) {
 		if c.Values, err = decodeArray(obj["values"]); err != nil {
 			return nil, fmt.Errorf("constraint one_of: values: %w", err)
 		}
+		// Draft-02 §3.4: one_of.values is non-empty. An empty one_of accepts
+		// nothing, a deny written as a grant.
+		if len(c.Values) == 0 {
+			return nil, Deny("§3.4", "constraint one_of: values must be a non-empty array")
+		}
 	case TypeNotOneOf:
 		if c.Excluded, err = decodeArray(obj["excluded"]); err != nil {
 			return nil, fmt.Errorf("constraint not_one_of: excluded: %w", err)
@@ -242,8 +247,14 @@ func decodeRange(c *Constraint, obj map[string]json.RawMessage) error {
 		if !ok {
 			continue
 		}
-		var n float64
-		if err := json.Unmarshal(raw, &n); err != nil {
+		// A pointer, so that null fails here: decoded into a float64 it is a
+		// silent no-op, and an absent bound and a null one would read alike.
+		var n *float64
+		err := json.Unmarshal(raw, &n)
+		if err == nil && n == nil {
+			err = errors.New("null is not a number")
+		}
+		if err != nil {
 			// A bound is a number or the constraint is malformed, and there is
 			// deliberately no string form to fall back on. §4.5 compares range
 			// bounds by ordering, and the only ordering a language hands you
@@ -256,21 +267,39 @@ func decodeRange(c *Constraint, obj map[string]json.RawMessage) error {
 			// decimal text. range has no such escape and says so here.
 			return Deny("§3.4 range", "%s: must be a JSON number: %w", b.name, err)
 		}
-		*b.dst = &n
+		*b.dst = n
 	}
 
+	// Draft-02 §3.4: each flag is a boolean present only with its bound. A
+	// flag without one qualifies nothing, and reading it anyway would give the
+	// constraint a meaning its issuer did not write.
 	flags := []struct {
-		name string
-		dst  *bool
-	}{{"min_inclusive", &c.MinInclusive}, {"max_inclusive", &c.MaxInclusive}}
+		name, bound string
+		dst         *bool
+	}{{"min_inclusive", "min", &c.MinInclusive}, {"max_inclusive", "max", &c.MaxInclusive}}
 	for _, f := range flags {
 		raw, ok := obj[f.name]
 		if !ok {
 			continue
 		}
-		if err := json.Unmarshal(raw, f.dst); err != nil {
-			return fmt.Errorf("%s: %w", f.name, err)
+		if _, ok := obj[f.bound]; !ok {
+			return Deny("§3.4 range", "%s is present without %s", f.name, f.bound)
 		}
+		var v *bool
+		err := json.Unmarshal(raw, &v)
+		if err == nil && v == nil {
+			err = errors.New("null is not a boolean")
+		}
+		if err != nil {
+			return Deny("§3.4 range", "%s: must be a JSON boolean: %w", f.name, err)
+		}
+		*f.dst = *v
+	}
+
+	// min is not greater than max. Equal bounds are well-formed even with an
+	// exclusive flag: the interval is empty, which the issuer may write.
+	if c.Min != nil && c.Max != nil && *c.Min > *c.Max {
+		return Deny("§3.4 range", "min %v is greater than max %v", *c.Min, *c.Max)
 	}
 	return nil
 }
