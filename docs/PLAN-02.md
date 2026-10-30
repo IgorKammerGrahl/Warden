@@ -8,7 +8,7 @@ commit as any change to the order or to an open item.
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL. Produced by `go run ./interop/vectors -suite <tenuo>/tests/vectors/aat-jws-vectors.json`; results in `interop/vectors/results/729ebc2.json` |
+| Baseline | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
 
 ## Rules
 

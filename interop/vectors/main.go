@@ -1,8 +1,7 @@
 // Command vectors runs the draft-02 JWS test vectors through warden's
 // enforcement pipeline and reports how far warden agrees with them.
 //
-//	git clone https://github.com/tenuo-ai/tenuo && git -C tenuo checkout 729ebc2
-//	go run ./interop/vectors -suite tenuo/tests/vectors/aat-jws-vectors.json [-v]
+//	go run ./interop/vectors [-v]
 //
 // Each vector goes through proxy.Enforcer.Decide, the path wardend takes, with
 // the vector's arguments as the raw bytes a client would send. The results are
@@ -10,9 +9,11 @@
 // two summaries are printed: by verdict, and by verdict and draft-02 §8 step.
 // The step is the one warden's denial carries as data (core.Denial.Step).
 //
-// The suite is pinned by SHA-256 and any other file is refused: a count that
-// moved with its input is not a count of anything. docs/PLAN-02.md records the
-// pin and the numbers each commit is expected to reproduce.
+// The suite is tenuo's, vendored unmodified in testdata/ (see its README for
+// origin and license). It is pinned by SHA-256 and any other file is refused,
+// -suite included: a count that moved with its input is not a count of
+// anything. docs/PLAN-02.md records the pin and the numbers each commit is
+// expected to reproduce.
 package main
 
 import (
@@ -79,7 +80,7 @@ type result struct {
 }
 
 func main() {
-	path := flag.String("suite", "", "tests/vectors/aat-jws-vectors.json from tenuo at 729ebc2")
+	path := flag.String("suite", "interop/vectors/testdata/aat-jws-vectors.json", "the pinned draft-02 JWS vector suite")
 	out := flag.String("out", "interop/vectors/results/729ebc2.json", "results file, compare_results.py input")
 	verbose := flag.Bool("v", false, "print each vector's policy mapping, replay_state and outcome")
 	flag.Parse()
