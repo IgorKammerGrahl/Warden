@@ -1,0 +1,1202 @@
+{
+  "J.1": {
+    "verdict": "PERMIT"
+  },
+  "J.10": {
+    "verdict": "DENY",
+    "step": "4d",
+    "ref": "§7 step 4d, I2",
+    "detail": "aat: chain[1]: core: child del_depth 2, want parent 0 + 1 (§7 step 4d, I2)"
+  },
+  "J.10.b": {
+    "verdict": "DENY",
+    "step": "4g",
+    "ref": "§7 step 4g, I2",
+    "detail": "aat: chain[1]: core: child del_max_depth 4 exceeds parent's 3 (§7 step 4g, I2)"
+  },
+  "J.10.c": {
+    "verdict": "DENY",
+    "step": "4e",
+    "ref": "§7 step 4e, I2",
+    "detail": "aat: chain[3]: core: child del_depth 3 exceeds parent del_max_depth 2 (§7 step 4e, I2)"
+  },
+  "J.10.d": {
+    "verdict": "DENY",
+    "step": "4m",
+    "ref": "§7 step 4m, I2",
+    "detail": "aat: chain[1]: core: child del_depth 1 exceeds its own del_max_depth 0 (§7 step 4m, I2)"
+  },
+  "J.10.e": {
+    "verdict": "DENY",
+    "step": "4d",
+    "ref": "§7 step 4d, I2",
+    "detail": "aat: chain[1]: core: child del_depth 2, want parent 0 + 1 (§7 step 4d, I2)"
+  },
+  "J.10.f": {
+    "verdict": "PERMIT"
+  },
+  "J.11": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"read_file\" argument \"path\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.11.b": {
+    "verdict": "DENY",
+    "step": "4p1",
+    "ref": "§7 step 4p1, I4",
+    "detail": "aat: chain[1]: core: child authorizes tool \"delete_file\" that the parent does not (§7 step 4p1, I4)"
+  },
+  "J.11.c": {
+    "verdict": "DENY",
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"search_index\": child constraint map has 1 argument keys, parent has 2; a non-empty parent map requires exactly the same key set (§7 step 4p2, I4)"
+  },
+  "J.11.d": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"read_file\" argument \"path\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.12": {
+    "verdict": "DENY",
+    "step": "4q",
+    "ref": "§7 step 4q, I5",
+    "detail": "aat: chain[1] par_hash \"qz05CjO1S-iTk93CGKmiB8y7bRUdUAe67kXzUwyMzUU\" does not match SHA-256 of the parent signing input \"BR0nHWoCPtlrdOSpY8vPj7ejvLGj1SSJfK97P-ZWV0g\" (§7 step 4q, I5)"
+  },
+  "J.12.b": {
+    "verdict": "DENY",
+    "step": "4q",
+    "ref": "§7 step 4q, I5",
+    "detail": "aat: chain[1] par_hash \"wTQMQ8W3hHi3KxQkWMUDneRDf6XtVaWvlAQD85ovnLA\" does not match SHA-256 of the parent signing input \"BR0nHWoCPtlrdOSpY8vPj7ejvLGj1SSJfK97P-ZWV0g\" (§7 step 4q, I5)"
+  },
+  "J.13": {
+    "verdict": "DENY",
+    "step": "4h",
+    "ref": "§7 step 4h, I3",
+    "detail": "aat: chain[1]: core: child exp 1704074400 outlives parent exp 1704070800 (§7 step 4h, I3)"
+  },
+  "J.13.b": {
+    "verdict": "DENY",
+    "step": "4j",
+    "ref": "§7 step 4j, I3",
+    "detail": "aat: chain[1]: core: child iat 1704067199 precedes parent iat 1704067200 (§7 step 4j, I3)"
+  },
+  "J.13.c": {
+    "verdict": "DENY",
+    "step": "4i",
+    "ref": "§7 step 4i, I3",
+    "detail": "aat: chain[1]: core: child exp 1704067500 is not after now 1704067500 (§7 step 4i, I3)"
+  },
+  "J.13.d": {
+    "verdict": "DENY",
+    "step": "4k",
+    "ref": "§7 step 4k, I3",
+    "detail": "aat: chain[1]: core: child iat 1704067531 exceeds now 1704067500 plus MaxIATSkew 30 (§7 step 4k, I3)"
+  },
+  "J.13.e": {
+    "verdict": "DENY",
+    "step": "4l",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: exp (1704067510) must be greater than iat (1704067510) (§3.2 Table 1) (§7 steps 4b1-4b5)"
+  },
+  "J.13.f": {
+    "verdict": "PERMIT"
+  },
+  "J.14": {
+    "verdict": "DENY",
+    "step": "3b",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: signature verification failed (§7 steps 3a-3b, I1)"
+  },
+  "J.14.b": {
+    "verdict": "DENY",
+    "step": "3b",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: empty signature (§7 steps 3a-3b, I1)"
+  },
+  "J.14.c": {
+    "verdict": "DENY",
+    "step": "3b",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: signature verification failed (§7 steps 3a-3b, I1)"
+  },
+  "J.15.1": {
+    "verdict": "PERMIT"
+  },
+  "J.15.2": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.15.3": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.15.4": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.15.5": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.15.6": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 all",
+    "detail": "core: tool \"export\": argument \"limit\" does not satisfy its constraint (§3.4 all)"
+  },
+  "J.16.1": {
+    "verdict": "PERMIT"
+  },
+  "J.16.2": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"format\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.16.3": {
+    "verdict": "DENY",
+    "step": "4o",
+    "ref": "§3.4",
+    "detail": "aat: chain[1]: core: tool \"export\": argument \"format\": constraint any: constraints: must contain at least one clause (§3.4)"
+  },
+  "J.16.4": {
+    "verdict": "PERMIT"
+  },
+  "J.16.5": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 any",
+    "detail": "core: tool \"export\": argument \"format\" does not satisfy its constraint (§3.4 any)"
+  },
+  "J.16.6": {
+    "verdict": "PERMIT"
+  },
+  "J.16.7": {
+    "verdict": "PERMIT"
+  },
+  "J.16.8": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.17.1": {
+    "verdict": "PERMIT"
+  },
+  "J.17.2": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"publish\" argument \"label\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.17.3": {
+    "verdict": "PERMIT"
+  },
+  "J.17.4": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"publish\" argument \"tags\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.17.5": {
+    "verdict": "PERMIT"
+  },
+  "J.17.6": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"publish\" argument \"roles\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.17.7": {
+    "verdict": "PERMIT"
+  },
+  "J.17.8": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"publish\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.18.1": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"format\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.18.2": {
+    "verdict": "PERMIT"
+  },
+  "J.19.1": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.10": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.11": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.12": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.13": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.14": {
+    "verdict": "PERMIT"
+  },
+  "J.19.15": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.19.2": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.3": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.4": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.5": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.6": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.7": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.19.8": {
+    "verdict": "PERMIT"
+  },
+  "J.19.9": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"pick\" argument \"v\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.2": {
+    "verdict": "DENY",
+    "step": "2c",
+    "ref": "§7 step 2c, cycle detection",
+    "detail": "aat: jti \"019471f8-0000-7000-8000-000000000010\" appears more than once in the presented chain (§7 step 2c, cycle detection)"
+  },
+  "J.20.1": {
+    "verdict": "DENY",
+    "step": "7b",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: jws: signature verification failed (§7 steps 7a-7b, I6)"
+  },
+  "J.20.10": {
+    "verdict": "PERMIT"
+  },
+  "J.20.11": {
+    "verdict": "DENY",
+    "step": "7f",
+    "ref": "§7 step 7f",
+    "detail": "aat: PoP hta does not match the invocation arguments: hta canonicalizes to {\"path\":\"/data/q4-report.pdf\"}, args to {\"path\":\"/data/q3-report.pdf\"} (§7 step 7f)"
+  },
+  "J.20.12": {
+    "verdict": "DENY",
+    "step": "7b",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: invalid PoP payload: jcs: duplicate property name \"path\" (RFC 8785 §3.1, I-JSON) (§7 steps 7a-7b, I6)"
+  },
+  "J.20.13": {
+    "verdict": "DENY",
+    "step": "7c",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: PoP jti is empty (§5.2 Table 4) (§7 steps 7a-7b, I6)"
+  },
+  "J.20.14": {
+    "verdict": "DENY",
+    "step": "7b",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: PoP payload is not JCS-canonical (§5.2) (§7 steps 7a-7b, I6)"
+  },
+  "J.20.15": {
+    "verdict": "DENY",
+    "step": "7g",
+    "ref": "§7 step 7g, §5.3",
+    "detail": "aat: PoP iat 1704067531 is 31s from now 1704067500, outside the ±30s tolerance (§7 step 7g, §5.3)"
+  },
+  "J.20.16": {
+    "verdict": "PERMIT"
+  },
+  "J.20.17": {
+    "verdict": "DENY",
+    "step": "7b",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: PoP payload is not JCS-canonical (§5.2) (§7 steps 7a-7b, I6)"
+  },
+  "J.20.2": {
+    "verdict": "DENY",
+    "step": "7c",
+    "ref": "§7 step 7c",
+    "detail": "aat: PoP aat_id \"019471f8-0000-7000-8000-000000000011\" is not the leaf jti \"019471f8-0000-7000-8000-000000000012\" (§7 step 7c)"
+  },
+  "J.20.3": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 exact",
+    "detail": "core: tool \"read_file\": argument \"path\" does not satisfy its constraint (§3.4 exact)"
+  },
+  "J.20.4": {
+    "verdict": "DENY",
+    "step": "7g",
+    "ref": "§7 step 7g, §5.3",
+    "detail": "aat: PoP iat 1704067469 is -31s from now 1704067500, outside the ±30s tolerance (§7 step 7g, §5.3)"
+  },
+  "J.20.5": {
+    "verdict": "DENY",
+    "step": "7f",
+    "ref": "§7 step 7f",
+    "detail": "aat: PoP hta does not match the invocation arguments: hta canonicalizes to {\"path\":\"/data/q4-report.pdf\"}, args to {\"path\":\"/data/q3-report.pdf\"} (§7 step 7f)"
+  },
+  "J.20.6": {
+    "verdict": "DENY",
+    "step": "7e",
+    "ref": "§7 step 7e, §3.3.1",
+    "detail": "aat: PoP aat_tool \"read_file\" is not the invoked tool \"search_index\" (§7 step 7e, §3.3.1)"
+  },
+  "J.20.7": {
+    "verdict": "PERMIT"
+  },
+  "J.20.8": {
+    "verdict": "DENY",
+    "step": "7c",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: required PoP claim \"hta\" is absent (§5.2 Table 4) (§7 steps 7a-7b, I6)"
+  },
+  "J.20.9": {
+    "verdict": "PERMIT"
+  },
+  "J.21.1": {
+    "verdict": "DENY",
+    "step": "3d",
+    "ref": "§7 step 3d",
+    "detail": "aat: root carries par_hash \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"; §3.2 Table 1 forbids it on a root token (§7 step 3d)"
+  },
+  "J.21.10": {
+    "verdict": "DENY",
+    "step": "3m",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"read_file\": constraint map is not an object: json: cannot unmarshal array into Go value of type map[string]jsontext.Value"
+  },
+  "J.21.11": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"read_file\": argument \"path\": constraint all: constraints: json: cannot unmarshal object into Go value of type []jsontext.Value"
+  },
+  "J.21.12": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_file\": argument \"limit\": constraint range: unrecognized member \"maximum\" (§3.4)"
+  },
+  "J.21.13": {
+    "verdict": "DENY",
+    "step": "3b",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: decode claims: exp: json: cannot unmarshal number 1.7040708e9 into Go value of type int64 (§7 step 3b)"
+  },
+  "J.21.14": {
+    "verdict": "DENY",
+    "step": "3g",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: exp (1704067510) must be greater than iat (1704067510) (§3.2 Table 1) (§7 step 3b)"
+  },
+  "J.21.15": {
+    "verdict": "DENY",
+    "step": "3i",
+    "ref": "§7 step 3i, I2",
+    "detail": "core: root del_max_depth 9 is outside [0, MaxDelegationDepth 8] (§7 step 3i, I2)"
+  },
+  "J.21.16": {
+    "verdict": "DENY",
+    "step": "3i",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: decode claims: del_max_depth: json: cannot unmarshal number 3.0 into Go value of type int (§7 step 3b)"
+  },
+  "J.21.17": {
+    "verdict": "DENY",
+    "step": "3i",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: decode claims: del_max_depth: json: cannot unmarshal number 3e0 into Go value of type int (§7 step 3b)"
+  },
+  "J.21.18": {
+    "verdict": "DENY",
+    "step": "3i",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: required claim \"del_max_depth\" is absent (§3.2 Table 1) (§7 step 3b)"
+  },
+  "J.21.19": {
+    "verdict": "PERMIT"
+  },
+  "J.21.2": {
+    "verdict": "DENY",
+    "step": "3c",
+    "ref": "§7 step 3c",
+    "detail": "core: root del_depth is 1, want 0 (§7 step 3c)"
+  },
+  "J.21.20": {
+    "verdict": "DENY",
+    "step": "2c",
+    "ref": "§7 step 2c",
+    "detail": "aat: chain[0]: payload jti is empty (§7 step 2c)"
+  },
+  "J.21.21": {
+    "verdict": "DENY",
+    "step": "3l",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: jwk kty is \"RSA\", want OKP (§7 step 3b)"
+  },
+  "J.21.22": {
+    "verdict": "PERMIT"
+  },
+  "J.21.23": {
+    "verdict": "PERMIT"
+  },
+  "J.21.3": {
+    "verdict": "DENY",
+    "step": "3l",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: cnf.jwk carries private key member \"d\" (§3.2; §7 steps 3l, 4b2) (§7 step 3b)"
+  },
+  "J.21.4": {
+    "verdict": "DENY",
+    "step": "3f",
+    "ref": "§7 step 3f, I3",
+    "detail": "core: root iat 1704067531 exceeds now 1704067500 plus MaxIATSkew 30 (§7 step 3f, I3)"
+  },
+  "J.21.5": {
+    "verdict": "DENY",
+    "step": "3h",
+    "ref": "§7 step 3h, I3",
+    "detail": "core: root lifetime 7776001s exceeds MaxTokenLifetime 7776000s (§7 step 3h, I3)"
+  },
+  "J.21.6": {
+    "verdict": "PERMIT"
+  },
+  "J.21.7": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_file\": argument \"path\": constraint all: constraints: must contain at least one clause (§3.4)"
+  },
+  "J.21.8": {
+    "verdict": "DENY",
+    "step": "3m",
+    "ref": "§3.3",
+    "detail": "aat: root: core: \"attenuating_agent_token\" entry has no tools member; MUST include one (§3.3)"
+  },
+  "J.21.9": {
+    "verdict": "DENY",
+    "step": "3c",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: decode claims: del_depth: json: cannot unmarshal bool into Go value of type int (§7 step 3b)"
+  },
+  "J.22.1": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.10": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.11": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.12": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.13": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.14": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.15": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.16": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.17": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": argument \"head\" is not named in the constraint map (§7 step 6b, §3.3 closed-world)"
+  },
+  "J.22.18": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"path\": constraint all: constraints[0]: constraint exact: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.19": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": constrained argument \"*\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
+  },
+  "J.22.2": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.20": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.21": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.22": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.23": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"*\": constraint wildcard: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.3": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.4": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.5": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.6": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.7": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.8": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.22.9": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.23.1": {
+    "verdict": "DENY",
+    "step": "1",
+    "ref": "ARCHITECTURE §3.1",
+    "detail": "proxy: \"dev.warden/chain\" is an empty array (ARCHITECTURE §3.1)"
+  },
+  "J.23.2": {
+    "verdict": "DENY",
+    "step": "2a",
+    "ref": "§7 step 2a, §4.3.1",
+    "detail": "aat: aat: chain[0] is 2499 bytes, exceeds MaxTokenSize 2048 (§7 step 2a, §4.3.1)"
+  },
+  "J.23.3": {
+    "verdict": "DENY",
+    "step": "2b",
+    "ref": "§7 step 2b",
+    "detail": "aat: chain is 2616 bytes, exceeds MaxStackSize 2048 (§7 step 2b)"
+  },
+  "J.23.4": {
+    "verdict": "DENY",
+    "step": "3b",
+    "ref": "§7 step 3b",
+    "detail": "aat: root: aat: invalid payload: jcs: duplicate property name \"jti\" (RFC 8785 §3.1, I-JSON) (§7 step 3b)"
+  },
+  "J.24.1": {
+    "verdict": "DENY",
+    "step": "2c",
+    "ref": "§7 step 2c",
+    "detail": "aat: chain[0]: payload is not valid JSON: jti: json: cannot unmarshal number into Go value of type string (§7 step 2c)"
+  },
+  "J.24.10": {
+    "verdict": "DENY",
+    "step": "4b2",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: jwk crv is \"X25519\", want Ed25519 (§7 steps 4b1-4b5)"
+  },
+  "J.24.11": {
+    "verdict": "DENY",
+    "step": "4b2",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: jwk x is 31 bytes, want 32 (§7 steps 4b1-4b5)"
+  },
+  "J.24.2": {
+    "verdict": "DENY",
+    "step": "2c",
+    "ref": "§7 step 2c",
+    "detail": "aat: chain[1]: payload jti is empty (§7 step 2c)"
+  },
+  "J.24.3": {
+    "verdict": "DENY",
+    "step": "4b2",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: cnf.jwk carries private key member \"d\" (§3.2; §7 steps 3l, 4b2) (§7 steps 4b1-4b5)"
+  },
+  "J.24.4": {
+    "verdict": "DENY",
+    "step": "4b4",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: decode claims: del_depth: json: cannot unmarshal number 1.0 into Go value of type int (§7 steps 4b1-4b5)"
+  },
+  "J.24.5": {
+    "verdict": "DENY",
+    "step": "4b4",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[2]: aat: decode claims: del_depth: json: cannot unmarshal number 2e0 into Go value of type int (§7 steps 4b1-4b5)"
+  },
+  "J.24.6": {
+    "verdict": "DENY",
+    "step": "4b5",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: decode claims: iat: json: cannot unmarshal number 1704067260.5 into Go value of type int64 (§7 steps 4b1-4b5)"
+  },
+  "J.24.7": {
+    "verdict": "DENY",
+    "step": "4b5",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: required claim \"iss\" is absent (§3.2 Table 1) (§7 steps 4b1-4b5)"
+  },
+  "J.24.8": {
+    "verdict": "DENY",
+    "step": "4b5",
+    "ref": "§7 step 4b5",
+    "detail": "aat: chain[1]: par_hash MUST be present on a derived token (§3.2 Table 1) (§7 step 4b5)"
+  },
+  "J.24.9": {
+    "verdict": "DENY",
+    "step": "4b",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: invalid payload: jcs: duplicate property name \"read_file\" (RFC 8785 §3.1, I-JSON) (§7 steps 4b1-4b5)"
+  },
+  "J.25.1": {
+    "verdict": "PERMIT"
+  },
+  "J.25.10": {
+    "verdict": "DENY",
+    "step": "4b3",
+    "ref": "§7 steps 4b1-4b5",
+    "detail": "aat: chain[1]: aat: decode claims: authorization_details: json: cannot unmarshal object into Go value of type []jsontext.Value (§7 steps 4b1-4b5)"
+  },
+  "J.25.2": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b",
+    "detail": "core: tool \"delete_file\" is not authorized (§7 step 6b)"
+  },
+  "J.25.3": {
+    "verdict": "DENY",
+    "step": "6a",
+    "ref": "§7 step 6a",
+    "detail": "aat: leaf carries no \"attenuating_agent_token\" entry; §3.3 requires exactly one in a leaf token (§7 step 6a)"
+  },
+  "J.25.4": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b",
+    "detail": "core: tool \"read_file\" is not authorized (§7 step 6b)"
+  },
+  "J.25.5": {
+    "verdict": "DENY",
+    "step": "6a",
+    "ref": "§7 step 6a",
+    "detail": "aat: leaf carries no \"attenuating_agent_token\" entry; §3.3 requires exactly one in a leaf token (§7 step 6a)"
+  },
+  "J.25.6": {
+    "verdict": "DENY",
+    "step": "4n",
+    "ref": "§3.3",
+    "detail": "aat: chain[1]: core: authorization_details carries more than one \"attenuating_agent_token\" entry; invalid (§3.3)"
+  },
+  "J.25.7": {
+    "verdict": "DENY",
+    "step": "3m",
+    "ref": "§3.3",
+    "detail": "aat: root: core: authorization_details carries more than one \"attenuating_agent_token\" entry; invalid (§3.3)"
+  },
+  "J.25.8": {
+    "verdict": "DENY",
+    "step": "4n",
+    "ref": "§7",
+    "detail": "aat: chain[1]: core: tool \"read_file\": constraint map is not an object: json: cannot unmarshal array into Go value of type map[string]jsontext.Value"
+  },
+  "J.25.9": {
+    "verdict": "DENY",
+    "step": "3m",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"read_file\": constraint map is not an object: json: cannot unmarshal array into Go value of type map[string]jsontext.Value"
+  },
+  "J.26.1": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 one_of",
+    "detail": "core: tool \"publish\": argument \"format\" does not satisfy its constraint (§3.4 one_of)"
+  },
+  "J.26.10": {
+    "verdict": "PERMIT"
+  },
+  "J.26.11": {
+    "verdict": "PERMIT"
+  },
+  "J.26.12": {
+    "verdict": "PERMIT"
+  },
+  "J.26.2": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 not_one_of",
+    "detail": "core: tool \"publish\": argument \"label\" does not satisfy its constraint (§3.4 not_one_of)"
+  },
+  "J.26.3": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 contains",
+    "detail": "core: tool \"publish\": argument \"tags\" does not satisfy its constraint (§3.4 contains)"
+  },
+  "J.26.4": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 contains",
+    "detail": "core: tool \"publish\": argument \"tags\" does not satisfy its constraint (§3.4 contains)"
+  },
+  "J.26.5": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 subset",
+    "detail": "core: tool \"publish\": argument \"roles\" does not satisfy its constraint (§3.4 subset)"
+  },
+  "J.26.6": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 subset",
+    "detail": "core: tool \"publish\": argument \"roles\" does not satisfy its constraint (§3.4 subset)"
+  },
+  "J.26.7": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 range",
+    "detail": "core: tool \"publish\": argument \"limit\" does not satisfy its constraint (§3.4 range)"
+  },
+  "J.26.8": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 range",
+    "detail": "core: tool \"publish\": argument \"limit\" does not satisfy its constraint (§3.4 range)"
+  },
+  "J.26.9": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§3.4 range",
+    "detail": "core: tool \"publish\": argument \"size\" does not satisfy its constraint (§3.4 range)"
+  },
+  "J.27.1": {
+    "verdict": "PERMIT"
+  },
+  "J.27.2": {
+    "verdict": "PERMIT"
+  },
+  "J.27.3": {
+    "verdict": "PERMIT"
+  },
+  "J.27.4": {
+    "verdict": "PERMIT"
+  },
+  "J.27.5": {
+    "verdict": "PERMIT"
+  },
+  "J.27.6": {
+    "verdict": "PERMIT"
+  },
+  "J.3": {
+    "verdict": "PERMIT"
+  },
+  "J.4": {
+    "verdict": "DENY",
+    "step": "4b",
+    "ref": "§7 steps 4a-4b, I1",
+    "detail": "aat: chain[1]: jws: signature verification failed (§7 steps 4a-4b, I1)"
+  },
+  "J.4.b": {
+    "verdict": "DENY",
+    "step": "4b",
+    "ref": "§7 steps 4a-4b, I1",
+    "detail": "aat: chain[1]: jws: signature verification failed (§7 steps 4a-4b, I1)"
+  },
+  "J.4.c": {
+    "verdict": "DENY",
+    "step": "4c",
+    "ref": "§7 step 4c, I1",
+    "detail": "aat: chain[1]: core: child iss \"urn:ietf:params:oauth:jwk-thumbprint:sha-256:LlsmkXmHJuXWkRZLv_FKl_mprfIV5aYVnXqCgsebsdU\" is not the thumbprint URI of the parent holder key \"urn:ietf:params:oauth:jwk-thumbprint:sha-256:aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU\" (§7 step 4c, I1)"
+  },
+  "J.5": {
+    "verdict": "DENY",
+    "step": "3e",
+    "ref": "§7 step 3e, I3",
+    "detail": "core: root exp 1704067400 is not after now 1704067500 (§7 step 3e, I3)"
+  },
+  "J.6.1": {
+    "verdict": "DENY",
+    "step": "7d",
+    "ref": "§7 step 7d",
+    "detail": "aat: PoP aat_aud \"\" does not identify this enforcement point \"https://tools.example.com\" (§7 step 7d)"
+  },
+  "J.6.10": {
+    "verdict": "PERMIT"
+  },
+  "J.6.11": {
+    "verdict": "PERMIT"
+  },
+  "J.6.2": {
+    "verdict": "DENY",
+    "step": "7d",
+    "ref": "§7 step 7d",
+    "detail": "aat: PoP aat_aud \"https://evil.example.com\" does not identify this enforcement point \"https://tools.example.com\" (§7 step 7d)"
+  },
+  "J.6.3": {
+    "verdict": "PERMIT"
+  },
+  "J.6.4": {
+    "verdict": "PERMIT"
+  },
+  "J.6.5": {
+    "verdict": "PERMIT"
+  },
+  "J.6.6": {
+    "verdict": "PERMIT"
+  },
+  "J.6.7": {
+    "verdict": "PERMIT"
+  },
+  "J.6.8": {
+    "verdict": "PERMIT"
+  },
+  "J.6.9": {
+    "verdict": "PERMIT"
+  },
+  "J.7.1": {
+    "verdict": "DENY",
+    "step": "7a",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: typ is \"\", want \"aat-pop+jwt\" (draft-02 §3.5) (§7 steps 7a-7b, I6)"
+  },
+  "J.7.10": {
+    "verdict": "DENY",
+    "step": "7a",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: jws: algorithm \"EdDSA\" is not permitted (§7 steps 7a-7b, I6)"
+  },
+  "J.7.11": {
+    "verdict": "DENY",
+    "step": "7a",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: jws: crit [\"urn:example:unknown\"] is present, and no critical header parameter is understood (§7 steps 7a-7b, I6)"
+  },
+  "J.7.12": {
+    "verdict": "PERMIT"
+  },
+  "J.7.13": {
+    "verdict": "PERMIT"
+  },
+  "J.7.14": {
+    "verdict": "PERMIT"
+  },
+  "J.7.15": {
+    "verdict": "DENY",
+    "step": "3a",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: crit [] is present, and no critical header parameter is understood (§7 steps 3a-3b, I1)"
+  },
+  "J.7.2": {
+    "verdict": "DENY",
+    "step": "7a",
+    "ref": "§7 steps 7a-7b, I6",
+    "detail": "aat: PoP: aat: typ is \"aat+jwt\", want \"aat-pop+jwt\" (draft-02 §3.5) (§7 steps 7a-7b, I6)"
+  },
+  "J.7.3": {
+    "verdict": "DENY",
+    "step": "3a",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: aat: typ is \"aat-pop+jwt\", want \"aat+jwt\" (draft-02 §3.5) (§7 steps 3a-3b, I1)"
+  },
+  "J.7.4": {
+    "verdict": "DENY",
+    "step": "3a",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: aat: typ is \"\", want \"aat+jwt\" (draft-02 §3.5) (§7 steps 3a-3b, I1)"
+  },
+  "J.7.5": {
+    "verdict": "DENY",
+    "step": "3a",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: algorithm \"EdDSA\" is not permitted (§7 steps 3a-3b, I1)"
+  },
+  "J.7.6": {
+    "verdict": "DENY",
+    "step": "3a",
+    "ref": "§7 steps 3a-3b, I1",
+    "detail": "aat: root verifies under no trust anchor: jws: crit [\"urn:example:unknown\"] is present, and no critical header parameter is understood (§7 steps 3a-3b, I1)"
+  },
+  "J.7.7": {
+    "verdict": "DENY",
+    "step": "4a",
+    "ref": "§7 steps 4a-4b, I1",
+    "detail": "aat: chain[1]: aat: typ is \"\", want \"aat+jwt\" (draft-02 §3.5) (§7 steps 4a-4b, I1)"
+  },
+  "J.7.8": {
+    "verdict": "DENY",
+    "step": "4a",
+    "ref": "§7 steps 4a-4b, I1",
+    "detail": "aat: chain[1]: jws: algorithm \"EdDSA\" is not permitted (§7 steps 4a-4b, I1)"
+  },
+  "J.7.9": {
+    "verdict": "DENY",
+    "step": "4a",
+    "ref": "§7 steps 4a-4b, I1",
+    "detail": "aat: chain[1]: jws: crit [\"urn:example:unknown\"] is present, and no critical header parameter is understood (§7 steps 4a-4b, I1)"
+  },
+  "J.8.1": {
+    "verdict": "PERMIT"
+  },
+  "J.8.10": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 7f",
+    "detail": "proxy: params.arguments: jcs: the number 1152921504606846976 does not survive RFC 8785 canonicalization: it canonicalizes to 1152921504606847000, so the canonical form no longer names the value given (§7 step 7f)"
+  },
+  "J.8.11": {
+    "verdict": "PERMIT"
+  },
+  "J.8.12": {
+    "verdict": "PERMIT"
+  },
+  "J.8.13": {
+    "verdict": "PERMIT"
+  },
+  "J.8.14": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 7f",
+    "detail": "proxy: params.arguments: jcs: the number 1.00000000000000001 does not survive RFC 8785 canonicalization: it canonicalizes to 1, so the canonical form no longer names the value given (§7 step 7f)"
+  },
+  "J.8.15": {
+    "verdict": "PERMIT"
+  },
+  "J.8.16": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4 MAX_CONSTRAINT_DEPTH",
+    "detail": "aat: root: core: tool \"set_level\": argument \"level\": constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint any: constraints[0]: constraint all: constraints[0]: constraint: tree deeper than MAX_CONSTRAINT_DEPTH (32) (§3.4 MAX_CONSTRAINT_DEPTH)"
+  },
+  "J.8.17": {
+    "verdict": "PERMIT"
+  },
+  "J.8.18": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint exact: value: not a scalar"
+  },
+  "J.8.19": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint not_one_of: excluded: json: cannot unmarshal string into Go value of type []interface {}"
+  },
+  "J.8.2": {
+    "verdict": "PERMIT"
+  },
+  "J.8.20": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4 range",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint range: max: must be a JSON number: json: cannot unmarshal string into Go value of type float64 (§3.4 range)"
+  },
+  "J.8.21": {
+    "verdict": "PERMIT"
+  },
+  "J.8.22": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§7",
+    "detail": "aat: root: core: tool \"set_level\": argument \"level\": constraint range: min_inclusive: json: cannot unmarshal string into Go value of type bool"
+  },
+  "J.8.23": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"path\": constraint exact: unrecognized member \"optional\" (§3.4)"
+  },
+  "J.8.24": {
+    "verdict": "PERMIT"
+  },
+  "J.8.3": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.5.2",
+    "detail": "aat: root: core: tool \"read_file\": argument \"path\": constraint: unrecognized constraint_type \"no_such_type\" (§3.5.2)"
+  },
+  "J.8.4": {
+    "verdict": "DENY",
+    "step": "4p4",
+    "ref": "§4.5, §7 step 4p4, I4",
+    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+  },
+  "J.8.5": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.5.2",
+    "detail": "aat: root: core: tool \"export\": argument \"format\": constraint: unrecognized constraint_type \"no_such_type\" (§3.5.2)"
+  },
+  "J.8.6": {
+    "verdict": "PERMIT"
+  },
+  "J.8.7": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 7f",
+    "detail": "proxy: params.arguments: jcs: the number 9007199254740993 does not survive RFC 8785 canonicalization: it canonicalizes to 9007199254740992, so the canonical form no longer names the value given (§7 step 7f)"
+  },
+  "J.8.8": {
+    "verdict": "PERMIT"
+  },
+  "J.8.9": {
+    "verdict": "DENY",
+    "step": "3n",
+    "ref": "§3.4, RFC 8785 §3.2.2.3",
+    "detail": "aat: root: aat: jcs: the number 9007199254740993 does not survive RFC 8785 canonicalization: it canonicalizes to 9007199254740992, so the canonical form no longer names the value given (§3.4, RFC 8785 §3.2.2.3) (§7 step 3b)"
+  },
+  "J.9.1": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_file\": argument \"mode\" is not named in the constraint map (§7 step 6b, §3.3 closed-world)"
+  },
+  "J.9.2": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_file\": constrained argument \"path\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
+  },
+  "J.9.3": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b",
+    "detail": "core: tool \"search_index\" is not authorized (§7 step 6b)"
+  },
+  "J.9.4": {
+    "verdict": "PERMIT"
+  },
+  "J.9.5": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b, draft-02 §8 step 6b",
+    "detail": "proxy: params.arguments: jcs: duplicate property name \"path\" (RFC 8785 §3.1, I-JSON) (§7 step 6b, draft-02 §8 step 6b)"
+  },
+  "J.9.6": {
+    "verdict": "DENY",
+    "step": "6b",
+    "ref": "§7 step 6b",
+    "detail": "core: tool \"delete_file\" is not authorized (§7 step 6b)"
+  }
+}

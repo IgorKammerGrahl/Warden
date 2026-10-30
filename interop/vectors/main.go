@@ -1,0 +1,224 @@
+// Command vectors runs the draft-02 JWS test vectors through warden's
+// enforcement pipeline and reports how far warden agrees with them.
+//
+//	git clone https://github.com/tenuo-ai/tenuo && git -C tenuo checkout 729ebc2
+//	go run ./interop/vectors -suite tenuo/tests/vectors/aat-jws-vectors.json [-v]
+//
+// Each vector goes through proxy.Enforcer.Decide, the path wardend takes, with
+// the vector's arguments as the raw bytes a client would send. The results are
+// written in the input format of tenuo's ietf/vectors/compare_results.py, and
+// two summaries are printed: by verdict, and by verdict and draft-02 §8 step.
+// The step is the one warden's denial carries as data (core.Denial.Step).
+//
+// The suite is pinned by SHA-256 and any other file is refused: a count that
+// moved with its input is not a count of anything. docs/PLAN-02.md records the
+// pin and the numbers each commit is expected to reproduce.
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/igorkg/warden/internal/aat"
+	"github.com/igorkg/warden/internal/core"
+	"github.com/igorkg/warden/internal/proxy"
+)
+
+// pinnedSuite is tests/vectors/aat-jws-vectors.json at tenuo 729ebc2.
+const pinnedSuite = "b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b"
+
+type suite struct {
+	Params struct {
+		MaxIATSkew         int64  `json:"max_iat_skew"`
+		MaxTokenLifetime   int64  `json:"max_token_lifetime"`
+		MaxDelegationDepth int    `json:"max_delegation_depth"`
+		MaxTokenSize       int    `json:"max_token_size"`
+		MaxChainSize       int    `json:"max_chain_size"`
+		PoPWindow          int64  `json:"pop_window"`
+		Audience           string `json:"audience"`
+	} `json:"params"`
+	TrustAnchors []struct {
+		JWK aat.JWK `json:"jwk"`
+	} `json:"trust_anchors"`
+	Vectors []vector `json:"vectors"`
+}
+
+type vector struct {
+	ID           string                     `json:"id"`
+	Now          int64                      `json:"now"`
+	Tool         string                     `json:"tool"`
+	ArgsJSON     string                     `json:"args_json"`
+	Policy       map[string]json.RawMessage `json:"policy"`
+	Params       map[string]int             `json:"params"`
+	ReplayState  json.RawMessage            `json:"replay_state"`
+	Presentation struct {
+		Chain []string `json:"aat_chain"`
+		PoP   string   `json:"aat_pop"`
+	} `json:"presentation"`
+	Expected struct {
+		Verdict string  `json:"verdict"`
+		Step    *string `json:"step"`
+	} `json:"expected"`
+}
+
+// result is one entry of compare_results.py's input; it ignores ref and detail.
+type result struct {
+	Verdict string `json:"verdict"`
+	Step    string `json:"step,omitempty"`
+	Ref     string `json:"ref,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+}
+
+func main() {
+	path := flag.String("suite", "", "tests/vectors/aat-jws-vectors.json from tenuo at 729ebc2")
+	out := flag.String("out", "interop/vectors/results/729ebc2.json", "results file, compare_results.py input")
+	verbose := flag.Bool("v", false, "print each vector's policy mapping, replay_state and outcome")
+	flag.Parse()
+	if err := run(*path, *out, *verbose); err != nil {
+		fmt.Fprintln(os.Stderr, "vectors:", err)
+		os.Exit(1)
+	}
+}
+
+func run(path, out string, verbose bool) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != pinnedSuite {
+		return fmt.Errorf("%s has SHA-256 %x, want the pinned %s", path, sum, pinnedSuite)
+	}
+	var s suite
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return err
+	}
+	var anchors []*aat.JWK
+	for i := range s.TrustAnchors {
+		anchors = append(anchors, &s.TrustAnchors[i].JWK)
+	}
+
+	results := make(map[string]result, len(s.Vectors))
+	var failVerdict, failStep []string
+	for _, v := range s.Vectors {
+		r, mapping := decide(s, anchors, v)
+		results[v.ID] = r
+		want := expectedStep(v)
+		line := fmt.Sprintf("%-8s expected %-6s %-4s got %-6s %-4s", v.ID,
+			v.Expected.Verdict, want, r.Verdict, r.Step)
+		switch {
+		case r.Verdict != v.Expected.Verdict:
+			failVerdict = append(failVerdict, line)
+		case r.Verdict == "DENY" && r.Step != want:
+			failStep = append(failStep, line)
+		}
+		if verbose {
+			fmt.Println(line)
+			fmt.Printf("         policy: %s\n", mapping)
+			if len(v.ReplayState) > 0 && string(v.ReplayState) != "null" {
+				var compact bytes.Buffer
+				_ = json.Compact(&compact, v.ReplayState)
+				fmt.Printf("         replay_state: %s (not checked: warden tracks no PoP jti yet)\n", compact.String())
+			}
+			if r.Verdict == "DENY" {
+				fmt.Printf("         ref %q: %s\n", r.Ref, r.Detail)
+			}
+		}
+	}
+
+	b, err := json.MarshalIndent(results, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(out, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+
+	n := len(s.Vectors)
+	fmt.Printf("suite %s: %d vectors; results in %s\n", pinnedSuite[:12], n, out)
+	fmt.Printf("by verdict:          %d PASS / %d FAIL\n", n-len(failVerdict), len(failVerdict))
+	fmt.Printf("by verdict and step: %d PASS, %d FAIL verdict, %d FAIL step only\n",
+		n-len(failVerdict)-len(failStep), len(failVerdict), len(failStep))
+	for _, group := range []struct {
+		name  string
+		lines []string
+	}{{"FAIL verdict", failVerdict}, {"FAIL step only", failStep}} {
+		fmt.Printf("--- %s:\n%s\n", group.name, strings.Join(group.lines, "\n"))
+	}
+	return nil
+}
+
+// decide runs one vector and describes how its policy was mapped onto warden.
+func decide(s suite, anchors []*aat.JWK, v vector) (result, string) {
+	p := s.Params
+	aat.MaxTokenSize, aat.MaxStackSize = p.MaxTokenSize, p.MaxChainSize
+	if n, ok := v.Params["max_token_size"]; ok {
+		aat.MaxTokenSize = n
+	}
+	if n, ok := v.Params["max_chain_size"]; ok {
+		aat.MaxStackSize = n
+	}
+	now := v.Now
+	ver := &aat.Verifier{
+		TrustAnchors: anchors,
+		Limits: core.Limits{
+			MaxDelegationDepth: p.MaxDelegationDepth,
+			MaxIATSkew:         p.MaxIATSkew,
+			MaxTokenLifetime:   p.MaxTokenLifetime,
+		},
+		PoPSkew: p.PoPWindow,
+		Now:     func() int64 { return now },
+	}
+
+	var mapping []string
+	for _, key := range slices.Sorted(maps.Keys(v.Policy)) {
+		switch key {
+		case "require_pop_aud":
+			if string(v.Policy[key]) == "true" {
+				ver.Audience = p.Audience
+				mapping = append(mapping, fmt.Sprintf("require_pop_aud -> Verifier.Audience=%q", p.Audience))
+			}
+		default:
+			mapping = append(mapping, fmt.Sprintf("%s=%s -> not mapped (no counterpart yet)", key, v.Policy[key]))
+		}
+	}
+	if n, ok := v.Params["max_token_size"]; ok {
+		mapping = append(mapping, fmt.Sprintf("params.max_token_size=%d -> aat.MaxTokenSize", n))
+	}
+	if n, ok := v.Params["max_chain_size"]; ok {
+		mapping = append(mapping, fmt.Sprintf("params.max_chain_size=%d -> aat.MaxStackSize", n))
+	}
+	if len(mapping) == 0 {
+		mapping = []string{"none"}
+	}
+
+	chain, _ := json.Marshal(v.Presentation.Chain)
+	pop, _ := json.Marshal(v.Presentation.PoP)
+	spec, _ := json.Marshal(proxy.SpecVersion)
+	meta := map[string]json.RawMessage{proxy.MetaChain: chain, proxy.MetaPoP: pop, proxy.MetaSpec: spec}
+
+	d := (&proxy.Enforcer{Verifier: ver}).Decide(v.Tool, json.RawMessage(v.ArgsJSON), meta)
+	aat.MaxTokenSize, aat.MaxStackSize = aat.DefaultMaxTokenSize, aat.DefaultMaxStackSize
+	if d.Allowed() {
+		return result{Verdict: "PERMIT"}, strings.Join(mapping, "; ")
+	}
+	return result{Verdict: "DENY", Step: d.Step(), Ref: d.Ref(), Detail: d.Detail()}, strings.Join(mapping, "; ")
+}
+
+func expectedStep(v vector) string {
+	if v.Expected.Step == nil {
+		return ""
+	}
+	return *v.Expected.Step
+}

@@ -8,11 +8,11 @@ commit as any change to the order or to an open item.
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline at `cdf206f` | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL |
+| Baseline | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL. Produced by `go run ./interop/vectors -suite <tenuo>/tests/vectors/aat-jws-vectors.json`; results in `interop/vectors/results/729ebc2.json` |
 
 ## Rules
 
-- Every commit: `go test ./...` green (apart from `determinism/` until step 15), the vectors run, `compare_results.py` output recorded.
+- Every commit: `go test ./...` green (apart from `determinism/` until step 15), `go run ./interop/vectors` run, and its results file and summary updated.
 - A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass.
 - Ask for the model and effort before each phase that edits code.
 
@@ -26,23 +26,27 @@ commit as any change to the order or to an open item.
 | `feat/draft-02` | `7b2d802` | `FINDINGS-02.md` |
 | `feat/draft-02` | `c040c30` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
 | `feat/draft-02` | `cdf206f` | Phase 3 step 1: `typ` per role, compared exactly; any `crit` refused. J.7.1-J.7.4, J.7.7 and J.7.15 now agree on verdict and step |
+| `feat/draft-02` | `b0842ec`, `dd06584` | FINDINGS: T2 (`typ` comparison) and the `crit` coverage line |
+| `feat/draft-02` | `7ff0e57` | `Token.Verify` and `PoP.Verify` unexported (only tests called them) |
+| `feat/draft-02` | `ff736f5` | Fuzz seeds carry the draft-02 `typ` values |
+| `feat/draft-02` | `e30d7f4`, `4a3f7bd`, and the commit adding `interop/vectors` | Phase 2: O1, the structured step, the vector runner |
 
-## Phase 2: harness (approved)
+## Phase 2: harness (done)
 
-- The runner lives in the repository (`interop/vectors`) and emits `compare_results.py` input.
-- Warden's DENY carries the -02 step as a structured field. This replaces the regex attribution of the scratch `steps.py`.
-- Verbose mode prints the policy-to-Verifier mapping and `replay_state` per vector.
-- Before the baseline, check one vector of each policy type by hand:
+- `interop/vectors` runs every vector through `proxy.Enforcer.Decide`, refuses any suite but the pinned one, writes `compare_results.py` input and prints both summaries. It reproduces the baseline above without the scratch `steps.py`.
+- Every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier. Against the regex attribution, 226 of 229 vectors carry the same step. The other three are relabelled on purpose and still disagree with their vectors: J.14.b is now 3b (an empty signature segment, refused before the alg check, where the vector expects 3a), and J.20.14 and J.20.17 are now 7b (the -01 PoP JCS check, which -02 drops).
+- `-v` prints each vector's policy-to-Verifier mapping, `replay_state` and outcome.
+- Hand-checked, one vector per policy type:
 
-  | Policy type | Vectors |
-  |---|---|
-  | `require_pop_aud` | J.6.1, J.6.2 |
-  | `nonce` | J.6.5-J.6.7 |
-  | `require_chain_aud` | J.6.10 |
-  | `track_pop_jti` | J.20.9-J.20.11 |
-  | `params` override | J.23.2, J.23.3 |
+  | Policy type | Vector | Mapping | Outcome |
+  |---|---|---|---|
+  | `require_pop_aud` | J.6.1 | `Verifier.Audience` | DENY 7d, agrees |
+  | `nonce` | J.6.5 | none yet (step 6) | PERMIT, expected DENY 7h |
+  | `require_chain_aud` | J.6.10 | none yet (step 5) | PERMIT, expected DENY 6c |
+  | `track_pop_jti` | J.20.9 | none yet; `replay_state` printed, not checked (step 6) | PERMIT, agrees |
+  | `params` override | J.23.2 | `aat.MaxTokenSize`, `aat.MaxStackSize` | DENY 2a, agrees |
 
-- Fix O1 below: DENY text built from sorted keys.
+- O1 fixed (`e30d7f4`).
 
 ## Phase 3: commit order
 
@@ -97,7 +101,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 ## Open items
 
-- **O1.** DENY text depends on map iteration order: J.22.3, J.22.5 and J.22.22 name `head` in one run and `tail` in the next. Fix in Phase 2 by iterating sorted keys, so the audit text is reproducible.
+- **O1. Closed (`e30d7f4`).** DENY text depended on map iteration order: J.22.3, J.22.5 and J.22.22 named `head` in one run and `tail` in the next. Maps are now walked in key order.
 - **O2.** Invalid UTF-8 in `params.name` reaches warden as U+FFFD, while the upstream receives the raw bytes.
 - **O3.** The server-to-client direction has not been audited for parser differentials.
 - **O4.** Passthrough mode: neither envelope fix applies there.
