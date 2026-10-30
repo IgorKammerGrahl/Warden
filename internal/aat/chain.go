@@ -30,9 +30,10 @@ const DefaultPoPSkew = 30
 // deployment policy the algorithm takes as given: who is trusted, what the
 // finite limits are, and whether PoP audience binding is required.
 type Verifier struct {
-	// TrustAnchors are the public keys trusted as root issuers. A root token
-	// verifying under any one of them satisfies step 3b.
-	TrustAnchors []*JWK
+	// TrustAnchors are the root issuers this deployment trusts. A root token
+	// must verify under the Key of at least one (step 3b), and its iss must
+	// equal the Issuer of one that verified it (step 3k).
+	TrustAnchors []TrustAnchor
 
 	// Limits are the §4.3/§4.4 bounds. The zero value is a misconfiguration;
 	// use core.DefaultLimits as a starting point.
@@ -135,7 +136,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	}
 
 	// Step 3.
-	rootTok, err := v.verifyRoot(chain[0])
+	rootTok, anchorIssuers, err := v.verifyRoot(chain[0])
 	if err != nil {
 		return rep, err
 	}
@@ -143,7 +144,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	if err != nil {
 		return rep, core.AtStep(tokenStep(rootClaimStep, err), fmt.Errorf("aat: root: %w", err)) // project cites its own clause
 	}
-	if err := core.CheckRoot(rootDom, now, v.Limits); err != nil {
+	if err := core.CheckRoot(rootDom, anchorIssuers, now, v.Limits); err != nil {
 		return rep, err
 	}
 	// 3d. Position, not shape: par_hash is forbidden here because this token is
@@ -230,25 +231,35 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	return rep, nil // Step 8. PERMIT.
 }
 
+// TrustAnchor is a root issuer as draft-02 §2 defines one: a public key bound
+// to the issuer identifier of the party that holds its private key.
+type TrustAnchor struct {
+	Issuer string `json:"iss"`
+	Key    *JWK   `json:"jwk"`
+}
+
 // verifyRoot is §7 steps 3a and 3b: the root verifies under some trust anchor,
-// with the algorithm/key consistency check applied per candidate key.
-func (v *Verifier) verifyRoot(compact string) (*Token, error) {
+// with the algorithm/key consistency check applied per candidate key. It
+// returns the issuers of every anchor whose key verified, for step 3k. Every
+// anchor is tried, not just up to the first that verifies: when one key is
+// configured under two issuers, both pairs are trusted, and the root may name
+// either.
+func (v *Verifier) verifyRoot(compact string) (*Token, []string, error) {
 	if len(v.TrustAnchors) == 0 {
-		return nil, core.DenyAt("3b", "§7 step 3b", "aat: no trust anchors configured")
+		return nil, nil, core.DenyAt("3b", "§7 step 3b", "aat: no trust anchors configured")
 	}
 	var last error
 	lastHalf := ""
-	anchored := false
+	var issuers []string
 	for _, anchor := range v.TrustAnchors {
-		if half, err := verifySignature(compact, TokenType, anchor); err == nil {
-			anchored = true
-			break
+		if half, err := verifySignature(compact, TokenType, anchor.Key); err == nil {
+			issuers = append(issuers, anchor.Issuer)
 		} else {
 			last, lastHalf = err, half
 		}
 	}
-	if !anchored {
-		return nil, core.DenyAt("3"+lastHalf, "§7 steps 3a-3b, I1",
+	if len(issuers) == 0 {
+		return nil, nil, core.DenyAt("3"+lastHalf, "§7 steps 3a-3b, I1",
 			"aat: root verifies under no trust anchor: %w", last)
 	}
 	// 3b, second sentence: "After signature verification succeeds, parse the
@@ -258,9 +269,9 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 	// with.
 	tok, err := Parse(compact)
 	if err != nil {
-		return nil, core.DenyAt(tokenStep(rootClaimStep, err), "§7 step 3b", "aat: root: %w", err)
+		return nil, nil, core.DenyAt(tokenStep(rootClaimStep, err), "§7 step 3b", "aat: root: %w", err)
 	}
-	return tok, nil
+	return tok, issuers, nil
 }
 
 // verifySignature enforces §7's ordering for one token: algorithm and type,

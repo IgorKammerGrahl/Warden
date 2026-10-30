@@ -121,7 +121,7 @@ func run() error {
 
 	// --- warden, and the server behind it ---------------------------------
 	w, closeAll, err := start(&proxy.Enforcer{Verifier: &aat.Verifier{
-		TrustAnchors: []*aat.JWK{aat.NewJWK(aPub)},
+		TrustAnchors: []aat.TrustAnchor{{Issuer: rootIssuer, Key: aat.NewJWK(aPub)}},
 		Limits:       core.DefaultLimits,
 		PoPSkew:      aat.DefaultPoPSkew,
 	}})

@@ -168,7 +168,7 @@ func (w *world) jti() string {
 }
 
 func (w *world) writeAnchors(path string) error {
-	b, err := json.Marshal([]*aat.JWK{aat.NewJWK(w.pub)})
+	b, err := json.Marshal([]aat.TrustAnchor{{Issuer: rootIssuer, Key: aat.NewJWK(w.pub)}})
 	if err != nil {
 		return err
 	}

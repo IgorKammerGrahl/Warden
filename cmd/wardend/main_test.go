@@ -128,7 +128,7 @@ func proxiedServer(t *testing.T) *proxied {
 func enforcingServer(t *testing.T, f *aattest.Fixture) *proxied {
 	t.Helper()
 	anchors := t.TempDir() + "/anchors.json"
-	b, err := json.Marshal([]*aat.JWK{f.Anchor})
+	b, err := json.Marshal([]aat.TrustAnchor{{Issuer: aattest.RootIssuer, Key: f.Anchor}})
 	if err != nil {
 		t.Fatalf("marshal anchors: %v", err)
 	}
@@ -433,14 +433,14 @@ func TestDerivedChainE2EPermits(t *testing.T) {
 // a hardcoded default.
 func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	anchors := t.TempDir() + "/anchors.json"
-	b, err := json.Marshal([]*aat.JWK{aattest.New(t, 1).Anchor})
+	b, err := json.Marshal([]aat.TrustAnchor{{Issuer: aattest.RootIssuer, Key: aattest.New(t, 1).Anchor}})
 	if err != nil {
 		t.Fatalf("marshal anchors: %v", err)
 	}
 	if err := os.WriteFile(anchors, b, 0o600); err != nil {
 		t.Fatalf("write anchors: %v", err)
 	}
-	e, err := buildEnforcer(false, anchors, "", 8, 15*time.Minute)
+	e, err := buildEnforcer(false, anchors, "", 8, 15*time.Minute, t.Logf)
 	if err != nil {
 		t.Fatalf("buildEnforcer: %v", err)
 	}
@@ -449,8 +449,60 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	}
 
 	// "Unlimited" is not one of the values §4.4 offers.
-	if _, err := buildEnforcer(false, anchors, "", 8, 0); err == nil {
+	if _, err := buildEnforcer(false, anchors, "", 8, 0, t.Logf); err == nil {
 		t.Error("buildEnforcer accepted -max-token-lifetime 0")
+	}
+}
+
+// TestLoadAnchors: the -trust-anchors file binds every key to its issuer
+// (draft-02 step 3k). The draft-01 format, a bare JWK per entry, is refused
+// with what to write instead; one key under two issuers loads, with a warning.
+func TestLoadAnchors(t *testing.T) {
+	key := aattest.New(t, 1).Anchor
+	jwk, err := json.Marshal(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(content string) ([]aat.TrustAnchor, []string, error) {
+		t.Helper()
+		path := t.TempDir() + "/anchors.json"
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var warnings []string
+		anchors, err := loadAnchors(path, func(format string, v ...any) {
+			warnings = append(warnings, fmt.Sprintf(format, v...))
+		})
+		return anchors, warnings, err
+	}
+
+	anchors, warnings, err := load(`[{"iss":"https://a.example","jwk":` + string(jwk) + `}]`)
+	if err != nil || len(anchors) != 1 || anchors[0].Issuer != "https://a.example" || len(warnings) != 0 {
+		t.Errorf("one anchor: %+v, warnings %q, err %v", anchors, warnings, err)
+	}
+
+	if _, _, err := load(`[` + string(jwk) + `]`); err == nil || !strings.Contains(err.Error(), "draft-01 format") {
+		t.Errorf("draft-01 file: err = %v, want it refused as the draft-01 format", err)
+	}
+
+	for name, content := range map[string]string{
+		"iss not a URI":   `[{"iss":"auth","jwk":` + string(jwk) + `}]`,
+		"jwk missing":     `[{"iss":"https://a.example"}]`,
+		"jwk not Ed25519": `[{"iss":"https://a.example","jwk":{"kty":"RSA","n":"AQAB","e":"AQAB"}}]`,
+		"no anchors":      `[]`,
+	} {
+		if _, _, err := load(content); err == nil {
+			t.Errorf("%s: loaded, want refused", name)
+		}
+	}
+
+	anchors, warnings, err = load(`[{"iss":"https://a.example","jwk":` + string(jwk) +
+		`},{"iss":"https://b.example","jwk":` + string(jwk) + `}]`)
+	if err != nil || len(anchors) != 2 {
+		t.Fatalf("one key under two issuers: %+v, %v; want both loaded", anchors, err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "https://b.example") {
+		t.Errorf("warnings = %q, want one naming both issuers", warnings)
 	}
 }
 

@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- **`-trust-anchors` binds each key to its issuer.** Draft-02 step 3k requires
+  a root token's `iss` to equal the issuer of the trust anchor whose key
+  verified it, so each entry now names both. Before:
+
+  ```json
+  [{"kty": "OKP", "crv": "Ed25519", "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}]
+  ```
+
+  After:
+
+  ```json
+  [{"iss": "https://issuer.example.com",
+    "jwk": {"kty": "OKP", "crv": "Ed25519", "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}}]
+  ```
+
+  A file in the old format is refused at startup:
+
+  ```
+  wardend: trust anchors anchors.json: entry 0 has no "iss" and no "jwk"; a bare JWK is the draft-01 format, and draft-02 binds each key to its issuer: write [{"iss": "<issuer URI>", "jwk": {...}}]
+  ```
+
+  The same key may be listed under more than one issuer. Both pairs are
+  trusted, and wardend logs a warning naming the issuers.
+
 ### Security
 
 - **Repeated JSON member names** (76e0a76). Previously, in enforcing mode,

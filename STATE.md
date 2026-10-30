@@ -560,7 +560,7 @@ const DefaultPoPSkew      = 30       // §5.3 RECOMMENDED PoP clock tolerance, s
 var   MaxStackSize        = DefaultMaxStackSize   // operator config, set once at startup
 
 type Verifier struct {
-        TrustAnchors []*JWK        // §7 step 3b; empty means nothing verifies
+        TrustAnchors []TrustAnchor // {Issuer, Key}; step 3b verifies under Key, 3k checks Issuer
         Limits       core.Limits   // §4.3/§4.4 bounds; the zero value is rejected
         PoPSkew      int64         // seconds; 0 is rejected, use DefaultPoPSkew
         Audience     string        // non-empty => §7 step 7d aat_aud binding is required
@@ -1735,8 +1735,8 @@ Still deferred, none of it blocking:
 
 - **Revocation (§8.9).** `Verifier` detects a repeated `jti` *within one
   presented chain* (step 2c cycle detection) and nothing more.
-- **Key management.** `-trust-anchors` loads a JSON array of JWKs once at
-  startup. No rotation, no expiry, no reload.
+- **Key management.** `-trust-anchors` loads a JSON array of `{"iss", "jwk"}`
+  trust anchors once at startup. No rotation, no expiry, no reload.
 - **A verification cache.** The obvious answer to the depth-3 p99 above, and
   deliberately not built yet: it is a cache keyed by attacker-supplied bytes in
   front of the authorization decision, which is exactly the kind of thing that

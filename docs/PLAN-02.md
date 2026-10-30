@@ -8,7 +8,7 @@ commit as any change to the order or to an open item.
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
+| Baseline | by verdict 205 PASS / 24 FAIL; by verdict and step 184 PASS, 24 verdict FAIL, 21 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
 
 ## Rules
 
@@ -30,7 +30,9 @@ commit as any change to the order or to an open item.
 | `feat/draft-02` | `b0842ec`, `dd06584` | FINDINGS: T2 (`typ` comparison) and the `crit` coverage line |
 | `feat/draft-02` | `7ff0e57` | `Token.Verify` and `PoP.Verify` unexported (only tests called them) |
 | `feat/draft-02` | `ff736f5` | Fuzz seeds carry the draft-02 `typ` values |
-| `feat/draft-02` | `e30d7f4`, `4a3f7bd`, and the commit adding `interop/vectors` | Phase 2: O1, the structured step, the vector runner |
+| `feat/draft-02` | `e30d7f4`, `4a3f7bd`, `81532c1` | Phase 2: O1, the structured step, the vector runner |
+| `feat/draft-02` | `c022f3b`, `cbb65bb` | The suite vendored in `interop/vectors/testdata/` (Apache-2.0, with LICENSE and NOTICE); the ratchet |
+| `feat/draft-02` | the anchors commit | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
 
 ## Phase 2: harness (done)
 

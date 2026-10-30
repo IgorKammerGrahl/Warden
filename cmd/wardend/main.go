@@ -23,19 +23,21 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"time"
 
 	"github.com/igorkg/warden/internal/aat"
 	"github.com/igorkg/warden/internal/audit"
 	"github.com/igorkg/warden/internal/core"
+	"github.com/igorkg/warden/internal/exactjson"
 	"github.com/igorkg/warden/internal/proxy"
 )
 
@@ -57,7 +59,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	passthroughOnly := fs.Bool("passthrough-only", false,
 		"relay every message and deny nothing; the unenforced control measurement, not a mode to serve traffic in")
 	anchorsPath := fs.String("trust-anchors", "",
-		"path to a JSON array of trust-anchor JWKs; required unless -passthrough-only")
+		"path to a JSON array of trust anchors, each {\"iss\": <issuer URI>, \"jwk\": <public JWK>}; required unless -passthrough-only")
 	audience := fs.String("audience", "",
 		"require every PoP to carry a matching aat_aud (§7 step 7d); empty means this deployment does not require audience binding, "+
 			"which per §8.5 lets a PoP captured here replay at any other enforcement point that accepts the same chain — set it if there is more than one")
@@ -77,15 +79,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return fmt.Errorf("no upstream server command given")
 	}
 
+	logger := log.New(stderr, "wardend: ", log.LstdFlags|log.Lmicroseconds)
+
 	// Built before the audit file is opened and before the upstream is
 	// spawned, so a misconfigured enforcing wardend fails without leaving a
 	// subprocess behind or a log file that records nothing.
-	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, *audience, *maxDepth, *maxLifetime)
+	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, *audience, *maxDepth, *maxLifetime, logger.Printf)
 	if err != nil {
 		return err
 	}
-
-	logger := log.New(stderr, "wardend: ", log.LstdFlags|log.Lmicroseconds)
 
 	var auditOut io.Writer = stderr
 	if *auditPath != "-" {
@@ -149,7 +151,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 // client. There is also no defensible default: a trust anchor is the deployment
 // naming who may issue authority, and guessing that is guessing the answer to
 // the only question the operator has to answer.
-func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth int, maxLifetime time.Duration) (*proxy.Enforcer, error) {
+func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth int, maxLifetime time.Duration,
+	warn func(format string, v ...any)) (*proxy.Enforcer, error) {
 	if passthroughOnly {
 		if anchorsPath != "" {
 			return nil, errors.New("-trust-anchors was given with -passthrough-only, " +
@@ -167,7 +170,7 @@ func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth 
 		return nil, fmt.Errorf("-max-token-lifetime is %s; §4.4 requires a finite positive bound, "+
 			"and \"unlimited\" is not one of the values it offers", maxLifetime)
 	}
-	anchors, err := loadAnchors(anchorsPath)
+	anchors, err := loadAnchors(anchorsPath, warn)
 	if err != nil {
 		return nil, err
 	}
@@ -185,19 +188,62 @@ func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth 
 	}, nil
 }
 
-// loadAnchors reads a JSON array of public JWKs.
-func loadAnchors(path string) ([]*aat.JWK, error) {
+// loadAnchors reads the trust anchors: a JSON array of {"iss": <issuer URI>,
+// "jwk": <public JWK>} objects. Draft-02 binds each key to the issuer that
+// holds it (§2; step 3k), so a bare JWK, the draft-01 format, is refused with a
+// message saying what to write instead, rather than guessed at.
+//
+// One key under several issuers is allowed, since each pair is trusted on its
+// own, but it is reported through warn: in an anchors file it is more often a
+// copied entry than a deliberate choice, and it widens what that key vouches
+// for.
+func loadAnchors(path string, warn func(format string, v ...any)) ([]aat.TrustAnchor, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read trust anchors: %w", err)
 	}
-	var anchors []*aat.JWK
-	if err := json.Unmarshal(data, &anchors); err != nil {
-		return nil, fmt.Errorf("parse trust anchors %s: %w (expected a JSON array of JWKs)", path, err)
+	var anchors []aat.TrustAnchor
+	if err := exactjson.Unmarshal(data, &anchors); err != nil {
+		return nil, fmt.Errorf("parse trust anchors %s: %w (expected a JSON array of "+
+			`{"iss": <issuer URI>, "jwk": <public JWK>} objects)`, path, err)
 	}
 	if len(anchors) == 0 {
-		return nil, fmt.Errorf("trust anchors %s holds no keys; an enforcing wardend with no "+
+		return nil, fmt.Errorf("trust anchors %s holds no anchors; an enforcing wardend with no "+
 			"anchor denies every call", path)
+	}
+	issuersOf := map[string][]string{}
+	var keys []string // thumbprints, in file order, for a deterministic warning
+	for i, a := range anchors {
+		if a.Issuer == "" && a.Key == nil {
+			return nil, fmt.Errorf("trust anchors %s: entry %d has no \"iss\" and no \"jwk\"; a bare JWK "+
+				`is the draft-01 format, and draft-02 binds each key to its issuer: write `+
+				`[{"iss": "<issuer URI>", "jwk": {...}}]`, path, i)
+		}
+		if u, err := url.Parse(a.Issuer); err != nil || !u.IsAbs() {
+			return nil, fmt.Errorf("trust anchors %s: entry %d: iss %q is not an absolute URI", path, i, a.Issuer)
+		}
+		if a.Key == nil {
+			return nil, fmt.Errorf("trust anchors %s: entry %d (%s) has no jwk", path, i, a.Issuer)
+		}
+		if _, err := a.Key.PublicKey(); err != nil {
+			return nil, fmt.Errorf("trust anchors %s: entry %d (%s): %w", path, i, a.Issuer, err)
+		}
+		thumb, err := a.Key.Thumbprint()
+		if err != nil {
+			return nil, fmt.Errorf("trust anchors %s: entry %d (%s): %w", path, i, a.Issuer, err)
+		}
+		if !slices.Contains(issuersOf[thumb], a.Issuer) {
+			if len(issuersOf[thumb]) == 0 {
+				keys = append(keys, thumb)
+			}
+			issuersOf[thumb] = append(issuersOf[thumb], a.Issuer)
+		}
+	}
+	for _, thumb := range keys {
+		if iss := issuersOf[thumb]; len(iss) > 1 {
+			warn("trust anchor key %s is listed under %d issuers %q; a root it signs may name any of them",
+				thumb, len(iss), iss)
+		}
 	}
 	return anchors, nil
 }

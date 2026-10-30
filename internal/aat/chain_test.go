@@ -183,7 +183,7 @@ func (f *chainFixture) mint(t testing.TB) []string {
 
 func (f *chainFixture) verifier() *Verifier {
 	return &Verifier{
-		TrustAnchors: []*JWK{f.anchor},
+		TrustAnchors: []TrustAnchor{{Issuer: rootIssuer, Key: f.anchor}},
 		Limits:       core.DefaultLimits,
 		PoPSkew:      DefaultPoPSkew,
 		Now:          func() int64 { return chainNow },
@@ -486,6 +486,40 @@ func TestDenialsNameTheDraft02Step(t *testing.T) {
 			chain := f.mint(t)
 			err := f.verifier().Verify(chain, tc.tool, goodArgs, f.pop(t, chain, tc.popFor, goodArgs))
 			if got := core.StepOf(err); err == nil || got != tc.want {
+				t.Errorf("Verify error = %v, step %q; want step %q", err, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRootIssuerMustNameTheVerifyingAnchor is draft-02 step 3k: the key that
+// verified the root vouches for the issuer it is configured under, not for
+// whichever issuer the root names. The fixture's root names rootIssuer.
+func TestRootIssuerMustNameTheVerifyingAnchor(t *testing.T) {
+	_, otherPub := keypair(t)
+	const other = "https://other.example"
+	for _, tc := range []struct {
+		name    string
+		anchors func(f *chainFixture) []TrustAnchor
+		want    string // the step of the denial, "" for PERMIT
+	}{
+		{"root key configured under another issuer", func(f *chainFixture) []TrustAnchor {
+			return []TrustAnchor{{Issuer: other, Key: f.anchor}}
+		}, "3k"},
+		{"root names an anchor whose key did not sign it", func(f *chainFixture) []TrustAnchor {
+			return []TrustAnchor{{Issuer: other, Key: f.anchor}, {Issuer: rootIssuer, Key: NewJWK(otherPub)}}
+		}, "3k"},
+		{"one key under two issuers, root names the second", func(f *chainFixture) []TrustAnchor {
+			return []TrustAnchor{{Issuer: other, Key: f.anchor}, {Issuer: rootIssuer, Key: f.anchor}}
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChainFixture(t)
+			chain := f.mint(t)
+			v := f.verifier()
+			v.TrustAnchors = tc.anchors(f)
+			err := v.Verify(chain, "read_file", goodArgs, f.pop(t, chain, "read_file", goodArgs))
+			if got := core.StepOf(err); (err == nil) != (tc.want == "") || got != tc.want {
 				t.Errorf("Verify error = %v, step %q; want step %q", err, got, tc.want)
 			}
 		})

@@ -253,7 +253,7 @@ func toolsMap(t testing.TB, tools string) map[string]json.RawMessage {
 // Verifier accepts this fixture's anchor and runs at the fixed clock.
 func (f *Fixture) Verifier() *aat.Verifier {
 	return &aat.Verifier{
-		TrustAnchors: []*aat.JWK{f.Anchor},
+		TrustAnchors: []aat.TrustAnchor{{Issuer: RootIssuer, Key: f.Anchor}},
 		Limits:       core.DefaultLimits,
 		PoPSkew:      aat.DefaultPoPSkew,
 		Now:          func() int64 { return f.now },

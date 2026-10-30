@@ -498,7 +498,10 @@
     "detail": "aat: root: aat: jwk kty is \"RSA\", want OKP (§7 step 3b)"
   },
   "J.21.22": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "3k",
+    "ref": "§7 step 3k",
+    "detail": "core: root iss \"https://auth.example.com\" is not the issuer of a trust anchor whose key verified it (§7 step 3k)"
   },
   "J.21.23": {
     "verdict": "PERMIT"
@@ -522,7 +525,10 @@
     "detail": "core: root lifetime 7776001s exceeds MaxTokenLifetime 7776000s (§7 step 3h, I3)"
   },
   "J.21.6": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "3k",
+    "ref": "§7 step 3k",
+    "detail": "core: root iss \"https://other-issuer.example.com\" is not the issuer of a trust anchor whose key verified it (§7 step 3k)"
   },
   "J.21.7": {
     "verdict": "DENY",

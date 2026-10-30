@@ -47,9 +47,7 @@ type suite struct {
 		PoPWindow          int64  `json:"pop_window"`
 		Audience           string `json:"audience"`
 	} `json:"params"`
-	TrustAnchors []struct {
-		JWK aat.JWK `json:"jwk"`
-	} `json:"trust_anchors"`
+	TrustAnchors []aat.TrustAnchor `json:"trust_anchors"`
 	Vectors []vector `json:"vectors"`
 }
 
@@ -171,13 +169,9 @@ type outcome struct {
 
 // evaluate decides every vector in suite order.
 func evaluate(s suite) []outcome {
-	var anchors []*aat.JWK
-	for i := range s.TrustAnchors {
-		anchors = append(anchors, &s.TrustAnchors[i].JWK)
-	}
 	outcomes := make([]outcome, 0, len(s.Vectors))
 	for _, v := range s.Vectors {
-		r, mapping := decide(s, anchors, v)
+		r, mapping := decide(s, v)
 		want := expectedStep(v)
 		verdictOK := r.Verdict == v.Expected.Verdict
 		outcomes = append(outcomes, outcome{
@@ -194,7 +188,7 @@ func evaluate(s suite) []outcome {
 }
 
 // decide runs one vector and describes how its policy was mapped onto warden.
-func decide(s suite, anchors []*aat.JWK, v vector) (result, string) {
+func decide(s suite, v vector) (result, string) {
 	p := s.Params
 	aat.MaxTokenSize, aat.MaxStackSize = p.MaxTokenSize, p.MaxChainSize
 	if n, ok := v.Params["max_token_size"]; ok {
@@ -205,7 +199,7 @@ func decide(s suite, anchors []*aat.JWK, v vector) (result, string) {
 	}
 	now := v.Now
 	ver := &aat.Verifier{
-		TrustAnchors: anchors,
+		TrustAnchors: s.TrustAnchors,
 		Limits: core.Limits{
 			MaxDelegationDepth: p.MaxDelegationDepth,
 			MaxIATSkew:         p.MaxIATSkew,

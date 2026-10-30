@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"slices"
 )
 
 // Token is the domain projection of an AAT whose signature has already been
@@ -64,7 +65,7 @@ func (l Limits) check() error {
 //
 // Step 3m — exactly one attenuating_agent_token entry — is the nil check here:
 // ParseCapabilities has already rejected more than one.
-func CheckRoot(root *Token, now int64, lim Limits) error {
+func CheckRoot(root *Token, anchorIssuers []string, now int64, lim Limits) error {
 	if err := lim.check(); err != nil {
 		return err
 	}
@@ -95,6 +96,14 @@ func CheckRoot(root *Token, now int64, lim Limits) error {
 	}
 	if err := checkURI(root.Issuer); err != nil { // 3k
 		return DenyAt("3k", "§7 step 3k", "core: root iss: %w", err)
+	}
+	// 3k, second half (RFC 8725 §3.8): the key that verified the root vouches
+	// for the issuer it is configured under, not for whichever issuer the root
+	// names. anchorIssuers holds the issuers of every anchor whose key
+	// verified, so one key configured under two issuers accepts either.
+	if !slices.Contains(anchorIssuers, root.Issuer) {
+		return DenyAt("3k", "§7 step 3k",
+			"core: root iss %q is not the issuer of a trust anchor whose key verified it", root.Issuer)
 	}
 	if root.Caps == nil { // 3m
 		return DenyAt("3m", "§7 step 3m",

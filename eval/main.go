@@ -51,7 +51,7 @@ func run() error {
 	// is relative to it, and wardend runs on the real clock beside it.
 	w := newWorld(time.Now().Unix())
 	anchors := filepath.Join(dir, "anchors.json")
-	if err := writeJSON(anchors, []*aat.JWK{w.Anchor()}); err != nil {
+	if err := writeJSON(anchors, []aat.TrustAnchor{{Issuer: RootIssuer, Key: w.Anchor()}}); err != nil {
 		return err
 	}
 

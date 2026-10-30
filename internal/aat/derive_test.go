@@ -90,7 +90,7 @@ func (d *dchain) compact() []string {
 
 func (d *dchain) verifier() *Verifier {
 	return &Verifier{
-		TrustAnchors: []*JWK{NewJWK(d.pubs[0])},
+		TrustAnchors: []TrustAnchor{{Issuer: rootIssuer, Key: NewJWK(d.pubs[0])}},
 		Limits:       core.DefaultLimits,
 		PoPSkew:      DefaultPoPSkew,
 		Now:          func() int64 { return chainNow },
