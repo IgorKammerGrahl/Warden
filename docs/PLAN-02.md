@@ -1,58 +1,68 @@
 # Plan: migrating Warden to draft-02
 
-This file is the source of truth for the migration plan. Update it in the same
-commit as any change to the order or to an open item.
+This file is the source of truth for the migration plan, and enough on its own
+to resume the work in a new session. Update it in the same commit as any change
+to the state, the order, a decision or an open item.
+
+## Where things stand
 
 | | |
 |---|---|
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
-| Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline | by verdict 215 PASS / 14 FAIL; by verdict and step 196 PASS, 14 verdict FAIL, 19 step-only FAIL. Produced by `go run ./interop/vectors`, over the suite vendored in `interop/vectors/testdata/`; results in `interop/vectors/results/729ebc2.json` |
+| Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
+| Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
+| Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
+| `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
+| Last code commit | `be3835d` (Phase 3 step 5, chain `aud`) |
+| Baseline | by verdict **215 PASS / 14 FAIL**; by verdict and step **196 PASS**, 14 verdict FAIL, 19 step-only FAIL |
+| Next | Phase 3 step 6, nonce and `jti`. It waits on one decision (below) and on the model and effort for the phase |
+
+To check the state:
+
+```
+go test ./...                    # green except determinism/ (2 expected failures, until step 16)
+go run ./interop/vectors [-v]    # both summaries; writes interop/vectors/results/729ebc2.json
+go run ./eval -n 5 -out <tmpdir> # 84/84 ok
+```
+
+The eval's reference is `eval/results/results.json`, which predates the
+branch. Compared case by case on expect, decision, ok, stage and ref, the one
+expected difference is `jcs-ambiguous-constraint-literal`, which now expects
+and gets deny because of the admissibility commits. `eval/results` is
+regenerated in Phase 5.
 
 ## Rules
 
-- Every commit: `go test ./...` green (apart from `determinism/` until step 15), `go run ./interop/vectors` run, and its results file and summary updated.
+- Every commit: `go test ./...` green (apart from `determinism/` until step 16), `go run ./interop/vectors` run with its results file updated, and the eval at 84/84.
 - The ratchet: `interop/vectors/ratchet.json` lists every vector that agrees with the suite, on verdict and on verdict and step, and `TestRatchet` fails if a listed vector stops agreeing. A commit that makes vectors agree adds their IDs to the lists in the same commit; the test logs each one it finds unlisted.
-- A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass.
-- Ask for the model and effort before each phase that edits code.
+- A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass, and the maintainer is told before work goes on.
+- Stop and ask if a ratchet ID stops passing, if a design decision comes up that this plan does not cover, or if the spec is ambiguous.
+- Ask for the model and effort before each phase that edits code. Commits stay local; nothing is pushed without being told.
 
-## Done
+## Decisions already taken
 
-| Where | Commit | What |
-|---|---|---|
-| `main` | `76e0a76` | Repeated JSON member names refused where warden decides (J.9.5 class) |
-| `main` | `d49e9e0` | Exact member-name matching (`internal/exactjson`) |
-| `main` | `ebdcf1a`, `8bba099` | `CHANGELOG.md` entry, final text. `main` pushed to `origin` at `8bba099` |
-| `feat/draft-02` | `7b2d802` | `FINDINGS-02.md` |
-| `feat/draft-02` | `c040c30` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
-| `feat/draft-02` | `cdf206f` | Phase 3 step 1: `typ` per role, compared exactly; any `crit` refused. J.7.1-J.7.4, J.7.7 and J.7.15 now agree on verdict and step |
-| `feat/draft-02` | `b0842ec`, `dd06584` | FINDINGS: T2 (`typ` comparison) and the `crit` coverage line |
-| `feat/draft-02` | `7ff0e57` | `Token.Verify` and `PoP.Verify` unexported (only tests called them) |
-| `feat/draft-02` | `ff736f5` | Fuzz seeds carry the draft-02 `typ` values |
-| `feat/draft-02` | `e30d7f4`, `4a3f7bd`, `81532c1` | Phase 2: O1, the structured step, the vector runner |
-| `feat/draft-02` | `c022f3b`, `cbb65bb` | The suite vendored in `interop/vectors/testdata/` (Apache-2.0, with LICENSE and NOTICE); the ratchet |
-| `feat/draft-02` | `5e614be` | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
-| `feat/draft-02` | `08f7365` | Phase 3 step 3: `aat_hash` required and checked at 7c; a present `aat_aud` must identify the enforcement point, with `-require-pop-audience` as a separate policy (CHANGELOG, Breaking changes); admissible numbers in `hta`; no JCS requirement on the PoP; 7a-7b ahead of step 6. J.6.4 and J.20.7 agree; J.20.14 and J.20.17 now agree on the step too |
-| `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
-| `feat/draft-02` | the chain-audience commit | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block ends here; nonce and `jti` (step 6) are next |
+- **Trust anchors** are `(iss, jwk)` pairs; step 3k requires `root.iss` to equal the issuer of an anchor whose key verified the root, so one key configured under two issuers accepts either. `-trust-anchors` reads `[{"iss","jwk"}]`, refuses the -01 bare-JWK format with what to write instead, and warns (does not refuse) when one key appears under more than one `iss`.
+- **Audience, option (b).** `-audience` is the enforcement point's identifier (draft-02 §3.2): a present `aat_aud` or `aud` must equal it exactly, whatever the policy, and with no identifier every present value is refused. `-require-pop-audience` defaults on when `-audience` is set, so no deployment weakens on upgrade; `-require-chain-audience` defaults off. Either require flag without `-audience` is a startup error, and wardend logs the policy in effect at startup. Both are in the CHANGELOG under Breaking changes.
+- **typ** is compared exactly (`aat+jwt`, `aat-pop+jwt`); the media-type reading is FINDINGS T2. **crit** in any shape is refused, since Warden understands no critical parameter.
+- **aat_hash** uses the `par_hash` formula (`ParentHash(leaf)`). The PoP payload need not be JCS; `SignPoP` still emits it. 7a-7b run before step 6 (the §8 SHOULD); the PoP's claim-shape checks run in that parse, so they also precede 6b.
+- **PoP `jti` cache** (step 6): in memory, per instance, for all tools. Document it with these words: "conformant only on a single instance; in a replicated deployment with side-effecting tools, it violates the MUST of §7.3". A retry needs a new PoP.
+- **Structured step**: every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier.
+- **Parser differentials** found in the published version were fixed on `main`, not on this branch: repeated member names refused where warden decides, and exact member-name matching (`internal/exactjson`).
 
-## Phase 2: harness (done)
+## Next: Phase 3 step 6, nonce and `jti`
 
-- `interop/vectors` runs every vector through `proxy.Enforcer.Decide`, refuses any suite but the pinned one, writes `compare_results.py` input and prints both summaries. It reproduces the baseline above without the scratch `steps.py`.
-- Every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier. Against the regex attribution, 226 of 229 vectors carry the same step. The other three are relabelled on purpose and still disagree with their vectors: J.14.b is now 3b (an empty signature segment, refused before the alg check, where the vector expects 3a), and J.20.14 and J.20.17 are now 7b (the -01 PoP JCS check, which -02 drops).
-- `-v` prints each vector's policy-to-Verifier mapping, `replay_state` and outcome.
-- Hand-checked, one vector per policy type:
+Vectors: J.6.5 and J.6.7 (7h), J.20.10 (7i). J.20.9 and J.20.11 already agree on the verdict; their `replay_state` must be checked too.
 
-  | Policy type | Vector | Mapping | Outcome |
-  |---|---|---|---|
-  | `require_pop_aud` | J.6.1 | `Verifier.Audience` | DENY 7d, agrees |
-  | `nonce` | J.6.5 | none yet (step 6) | PERMIT, expected DENY 7h |
-  | `require_chain_aud` | J.6.10 | none yet (step 5) | PERMIT, expected DENY 6c |
-  | `track_pop_jti` | J.20.9 | none yet; `replay_state` printed, not checked (step 6) | PERMIT, agrees |
-  | `params` override | J.23.2 | `aat.MaxTokenSize`, `aat.MaxStackSize` | DENY 2a, agrees |
+**Pending decision: how the nonce reaches the holder over MCP.** Draft-02 §9.5 follows DPoP's server-provided nonce (RFC 9449 §9): the enforcement point supplies a nonce and requires the PoP to carry it. DPoP delivers it in an HTTP header, which MCP over stdio does not have. The options seen so far:
 
-- O1 fixed (`e30d7f4`).
+- (a) A denial whose JSON-RPC error data carries a fresh nonce, as DPoP's `use_dpop_nonce` error does; the client retries with a new PoP that includes it.
+- (b) A fresh nonce in the `_meta` of responses the client already receives, and the client uses the latest.
+- (c) A dedicated method. Clients would need to know it, and the relay's allow-list would need it.
+
+The decision also settles how long a nonce is accepted, and whether nonce state, like the `jti` cache, is per instance.
+
+Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it, maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after`.
 
 ## Phase 3: commit order
 
@@ -60,23 +70,16 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 **False PERMITs**
 
-1. (1) typ and crit, alone. `typ` must be `aat+jwt` for a token and `aat-pop+jwt` for a PoP, and every producer emits it. `crit` must be a non-empty array of understood parameters. Vectors: J.7.1, J.7.2, J.7.3, J.7.4, J.7.7, J.7.15.
-2. (2) Trust anchors become (iss, jwk) pairs, and step 3k checks that `root.iss` names the verifying anchor's issuer. The wardend `-trust-anchors` format becomes `[{"iss","jwk"}]`. Vectors: J.21.6, J.21.22.
-3. (5) PoP:
-   - `aat_hash` is required, and SignPoP computes it.
-   - An `aat_aud` mismatch is always fatal; the require policy is separate.
-   - `hta` numbers must be admissible.
-   - The PoP payload no longer has to be JCS-canonical (G1).
-   - Steps 7a-7b run before 6b.
-
-   False PERMITs J.6.4 and J.20.7; step-only J.20.14 and J.20.17. **Checklist:** add a case-variant test on a PoP claim (e.g. `aat_hash` plus a variant spelled with ſ or K), reachable from here. `pop.go` already decodes `PoPClaims` with `exactjson`.
-4. (6) Constraint well-formedness at 3n/4o: `one_of` non-empty; range min <= max, bounds are numbers, inclusive flags are booleans and appear only with their bound. Vectors: J.8.6, J.8.17, J.8.21, J.8.24.
-5. (10) Chain `aud` (6c), plus a RequireChainAudience policy. Vectors: J.6.9, J.6.10, J.6.11, J.27.5.
-6. (11) Step 7h nonce hook, and step 7i atomic check-and-record in an in-memory cache, per instance, for all tools. Document it as: "conformant only on a single instance; in a replicated deployment with side-effecting tools, it violates the MUST of §7.3". A retry needs a new PoP. Vectors: J.6.5, J.6.7, J.20.10.
+1. Done (`cdf206f`). typ and crit.
+2. Done (`5e614be`). Trust anchors and 3k.
+3. Done (`08f7365`). PoP: `aat_hash`, `aat_aud`, admissible `hta`, no JCS requirement, 7a-7b ahead of 6, and the case-variant test from the checklist.
+4. Done (`05ae18a`). Constraint well-formedness at 3n/4o.
+5. Done (`be3835d`). Chain `aud` (6c).
+6. (11) Step 7h nonce and step 7i `jti` check-and-record; see "Next" above. Vectors: J.6.5, J.6.7, J.20.10.
 
 **False DENYs**
 
-7. (7) `optional`, the reserved `"*"`, and an empty map treated as `{"*": wildcard}`. This touches parsing, 6b and I4 p2-p4. At `729ebc2`, `"*"` is excluded from the omitted-key rule.
+7. (7) `optional`, the reserved `"*"`, and an empty map treated as `{"*": wildcard}`. This touches parsing, 6b and I4 p2-p4. At `729ebc2`, `"*"` is excluded from the omitted-key rule. Well-formedness here: `optional` is a boolean only on a top-level constraint-map entry, and a `"*"` entry is a `wildcard` with no `optional`.
    - False DENYs: J.22.1, J.22.2, J.22.4, J.22.7, J.22.10, J.22.13, J.22.17, J.22.20, J.22.21.
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
 8. (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4.
@@ -88,7 +91,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 **Step-only**
 
 10. (9) Exactly one AAT entry per token (4n), and foreign entries are read only through `type`. Vectors: J.25.3, J.25.4, J.25.5.
-11. J.14.b, J.21.20, J.24.2: triage first, with the Phase 4 criterion, and fix only what is a Warden bug.
+11. J.14.b (3a expected, Warden 3b), J.21.20 (3j expected, Warden 2c), J.24.2 (4b1 expected, Warden 2c): triage first, with the Phase 4 criterion, and fix only what is a Warden bug.
 
 **Then**
 
@@ -106,6 +109,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 ## Phase 5
 
 - Update the README for -02.
+- One "Draft-02" entry in the CHANGELOG for the changes a client sees: JWS alg `Ed25519`, explicit `typ` per role, `aat_hash` required in the PoP (alongside the entries already under Breaking changes).
 - Regenerate `eval/results` and `interop/results`.
 - Deliver the final `compare_results.py` output, `FINDINGS-02.md` and a summary of the changes.
 
@@ -116,3 +120,30 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 - **O3.** The server-to-client direction has not been audited for parser differentials.
 - **O4.** Passthrough mode: neither envelope fix applies there.
 - **O5. Closed 2026-10-30.** The draft's Implementation Status describes Warden as an implementation of -01. The author was told by e-mail.
+- **O6.** The `Deriver` neither emits nor attenuates `aud`. Draft-02 says a holder that knows where a token will be presented SHOULD set it when deriving. Low priority.
+
+## Done
+
+| Where | Commit | What |
+|---|---|---|
+| `main` | `76e0a76` | Repeated JSON member names refused where warden decides (J.9.5 class) |
+| `main` | `d49e9e0` | Exact member-name matching (`internal/exactjson`) |
+| `main` | `ebdcf1a`, `8bba099` | `CHANGELOG.md` entry, final text. `main` pushed to `origin` at `8bba099` |
+| `feat/draft-02` | `7b2d802` | `FINDINGS-02.md` |
+| `feat/draft-02` | `c040c30` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
+| `feat/draft-02` | `cdf206f` | Phase 3 step 1: `typ` per role, compared exactly; any `crit` refused. J.7.1-J.7.4, J.7.7 and J.7.15 now agree on verdict and step |
+| `feat/draft-02` | `b0842ec`, `dd06584` | FINDINGS: T2 (`typ` comparison) and the `crit` coverage line |
+| `feat/draft-02` | `7ff0e57` | `Token.Verify` and `PoP.Verify` unexported (only tests called them) |
+| `feat/draft-02` | `ff736f5` | Fuzz seeds carry the draft-02 `typ` values |
+| `feat/draft-02` | `e30d7f4`, `4a3f7bd`, `81532c1` | Phase 2: O1, the structured step, the vector runner |
+| `feat/draft-02` | `c022f3b`, `cbb65bb` | The suite vendored in `interop/vectors/testdata/`; the ratchet |
+| `feat/draft-02` | `5e614be` | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
+| `feat/draft-02` | `08f7365` | Phase 3 step 3: `aat_hash` required and checked at 7c; a present `aat_aud` must identify the enforcement point, with `-require-pop-audience` as a separate policy (CHANGELOG, Breaking changes); admissible numbers in `hta`; no JCS requirement on the PoP; 7a-7b ahead of step 6. J.6.4 and J.20.7 agree; J.20.14 and J.20.17 now agree on the step too |
+| `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
+| `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
+
+## Phase 2 notes
+
+- `interop/vectors` runs every vector through `proxy.Enforcer.Decide`, refuses any suite but the pinned one, writes `compare_results.py` input and prints both summaries; `-v` adds each vector's policy-to-Verifier mapping, `replay_state` and outcome.
+- Against the regex attribution used before the structured step, 226 of 229 vectors carried the same step. Three were relabelled on purpose and still disagree with their vectors: J.14.b became 3b (an empty signature segment, refused before the alg check, where the vector expects 3a), and J.20.14 and J.20.17 became 7b (the -01 PoP JCS check; since step 3 they agree, at 7c and 7f).
+- Hand-checked when the runner was built, one vector per policy type: `require_pop_aud` J.6.1 (DENY 7d, agrees), `nonce` J.6.5 (not mapped yet), `require_chain_aud` J.6.10 (mapped since step 5, agrees), `track_pop_jti` J.20.9 (not mapped yet; agrees on the verdict), `params` override J.23.2 (DENY 2a, agrees).

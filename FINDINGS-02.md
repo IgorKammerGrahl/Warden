@@ -35,6 +35,7 @@ migrating from -01 to -02.
 - B2. MAX_TOKEN_LIFETIME at equality.
 - B3. MAX_TOKEN_SIZE and MAX_CHAIN_SIZE at the limit.
 - A `crit` that lists a registered parameter, e.g. `"crit":["alg"]` (base J.7.6): Section 3.5 rejects only a parameter the enforcement point does not understand, RFC 7515 Section 4.1.11 lets a recipient reject this one (MAY), and no vector covers it. Warden rejects it.
+- `"aud": null`, `"aud": []`, `"aat_aud": ""` and `"aat_aud": null` (bases J.6.8 and J.1): each is present and identifies no enforcement point, so steps 6c and 7d read as DENY, and no vector in the suite covers them. Warden denies all four.
 
 Every proposed vector below changes one thing in an existing vector, named as
 its base, so that change is its only fault or its only relaxation.
