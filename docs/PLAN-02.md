@@ -22,7 +22,7 @@ commit as any change to the order or to an open item.
 |---|---|---|
 | `main` | `76e0a76` | Repeated JSON member names refused where warden decides (J.9.5 class) |
 | `main` | `d49e9e0` | Exact member-name matching (`internal/exactjson`) |
-| `main` | `ebdcf1a` | `CHANGELOG.md` entry, marked DRAFT; the maintainer writes the final text |
+| `main` | `ebdcf1a`, `8bba099` | `CHANGELOG.md` entry, final text. `main` pushed to `origin` at `8bba099` |
 | `feat/draft-02` | `7b2d802` | `FINDINGS-02.md` |
 | `feat/draft-02` | `caece98` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
 
@@ -100,4 +100,4 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 - **O2.** Invalid UTF-8 in `params.name` reaches warden as U+FFFD, while the upstream receives the raw bytes.
 - **O3.** The server-to-client direction has not been audited for parser differentials.
 - **O4.** Passthrough mode: neither envelope fix applies there.
-- **O5.** The draft's Implementation Status describes Warden as an implementation of -01. Tell the author before he publishes.
+- **O5. Closed 2026-10-30.** The draft's Implementation Status describes Warden as an implementation of -01. The author was told by e-mail.
