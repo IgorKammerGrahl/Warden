@@ -32,7 +32,7 @@ commit as any change to the order or to an open item.
 | `feat/draft-02` | `ff736f5` | Fuzz seeds carry the draft-02 `typ` values |
 | `feat/draft-02` | `e30d7f4`, `4a3f7bd`, `81532c1` | Phase 2: O1, the structured step, the vector runner |
 | `feat/draft-02` | `c022f3b`, `cbb65bb` | The suite vendored in `interop/vectors/testdata/` (Apache-2.0, with LICENSE and NOTICE); the ratchet |
-| `feat/draft-02` | the anchors commit | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
+| `feat/draft-02` | `5e614be` | Phase 3 step 2: trust anchors are (iss, jwk) pairs and step 3k checks the issuer; new `-trust-anchors` format (CHANGELOG, Breaking changes). J.21.6 and J.21.22 agree on verdict and step |
 
 ## Phase 2: harness (done)
 
@@ -95,6 +95,10 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 15. (13) Proxy: `_meta["dev.warden/presentation"]` carries the §7.4 object. Unknown members are ignored, which is a MUST at `729ebc2`. The old keys go, and `SpecVersion` becomes -02.
 16. (14) `determinism/`: the expected failures become assertions that the admissibility gate refuses each case.
 17. (15) Citations renumbered -01 → -02 (§7 → §8, §5 → §7, ...), as the last commit.
+
+## Before merging into `main`
+
+- Run `shakedown2` against a real server; until then it only compiles.
 
 ## Phase 5
 
