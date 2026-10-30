@@ -108,6 +108,7 @@ func (d *dchain) pop(t *testing.T, tool string, args map[string]any, holder ed25
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c0001",
 		IssuedAt: chainNow,
 		TokenID:  d.toks[len(d.toks)-1].Claims.JTI,
+		AATHash:  ParentHash(d.toks[len(d.toks)-1]),
 		Tool:     tool,
 		Args:     args,
 	}, holder)

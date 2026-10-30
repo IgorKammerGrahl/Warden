@@ -48,7 +48,7 @@ type suite struct {
 		Audience           string `json:"audience"`
 	} `json:"params"`
 	TrustAnchors []aat.TrustAnchor `json:"trust_anchors"`
-	Vectors []vector `json:"vectors"`
+	Vectors      []vector          `json:"vectors"`
 }
 
 type vector struct {
@@ -206,7 +206,10 @@ func decide(s suite, v vector) (result, string) {
 			MaxTokenLifetime:   p.MaxTokenLifetime,
 		},
 		PoPSkew: p.PoPWindow,
-		Now:     func() int64 { return now },
+		// The suite's audience is every vector's enforcement point identity
+		// (draft-02 §3.2); the policies below decide what is required of it.
+		Audience: p.Audience,
+		Now:      func() int64 { return now },
 	}
 
 	var mapping []string
@@ -214,8 +217,8 @@ func decide(s suite, v vector) (result, string) {
 		switch key {
 		case "require_pop_aud":
 			if string(v.Policy[key]) == "true" {
-				ver.Audience = p.Audience
-				mapping = append(mapping, fmt.Sprintf("require_pop_aud -> Verifier.Audience=%q", p.Audience))
+				ver.RequirePoPAudience = true
+				mapping = append(mapping, "require_pop_aud -> Verifier.RequirePoPAudience")
 			}
 		default:
 			mapping = append(mapping, fmt.Sprintf("%s=%s -> not mapped (no counterpart yet)", key, v.Policy[key]))

@@ -249,7 +249,7 @@ func (w *world) meta(c *chain, tool string, args json.RawMessage) json.RawMessag
 	leaf := len(c.holder) - 1
 	pop, err := aat.SignPoP(aat.PoPClaims{
 		JTI: w.jti(), IssuedAt: time.Now().Unix(),
-		TokenID: c.toks[leaf].Claims.JTI, Tool: tool,
+		TokenID: c.toks[leaf].Claims.JTI, AATHash: aat.ParentHash(c.toks[leaf]), Tool: tool,
 		Args: argMap(args),
 	}, c.holder[leaf])
 	if err != nil {

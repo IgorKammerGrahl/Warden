@@ -1,7 +1,6 @@
 package aat
 
 import (
-	"bytes"
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
@@ -19,16 +18,21 @@ type PoPClaims struct {
 	JTI      string `json:"jti"`
 	IssuedAt int64  `json:"iat"`
 	TokenID  string `json:"aat_id"`
-	Tool     string `json:"aat_tool"`
-	// Audience is OPTIONAL. Deployments that require audience binding MUST
-	// require it and enforce the match at verification time (§5.2) — that
-	// enforcement is policy, not encoding, and lives outside this package.
+	// AATHash binds the proof to one leaf token instance: base64url-nopad of
+	// SHA-256 over the leaf's JWS signing input, the par_hash formula, so a
+	// producer fills it with ParentHash(leaf). aat_id alone names a jti, and
+	// two tokens can carry the same one (draft-02 step 7c).
+	AATHash string `json:"aat_hash"`
+	Tool    string `json:"aat_tool"`
+	// Audience is OPTIONAL. When present it must identify the enforcement
+	// point (step 7d); whether it may be absent is the enforcement point's
+	// policy (Verifier.RequirePoPAudience), not this package's.
 	Audience string `json:"aat_aud,omitempty"`
 	// Args is the hta member: argument names to argument values.
 	Args map[string]any `json:"hta"`
 }
 
-var requiredPoPClaims = []string{"jti", "iat", "aat_id", "aat_tool", "hta"}
+var requiredPoPClaims = []string{"jti", "iat", "aat_id", "aat_hash", "aat_tool", "hta"}
 
 // PoP is a parsed PoP JWT. Unverified until Verify returns nil.
 type PoP struct {
@@ -48,10 +52,9 @@ func SignPoP(c PoPClaims, key ed25519.PrivateKey) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("aat: marshal PoP claims: %w", err)
 	}
-	// §5.2: the payload MUST be JCS-canonical before JWS signing. This is a
-	// whole-payload requirement, not specific to hta — it is what gives hta
-	// stable equality across implementations, so argument comparison at the
-	// enforcement point is unambiguous.
+	// Draft-02 no longer requires a JCS-canonical PoP payload, and the
+	// verifier accepts any serialization. Producing one keeps the output
+	// reproducible byte for byte.
 	payload, err := jcs.Canonicalize(raw)
 	if err != nil {
 		return "", fmt.Errorf("aat: canonicalize PoP claims: %w", err)
@@ -71,15 +74,11 @@ func ParsePoP(compact string) (*PoP, error) {
 		return nil, claimErr("", err)
 	}
 
-	// §5.2 makes canonical serialization a MUST on the producer, so a payload
-	// that is not already canonical is malformed. Enforcing it here also
-	// rejects duplicate claim names and invalid UTF-8, as in Parse.
-	canonical, err := jcs.Canonicalize(msg.Payload)
-	if err != nil {
+	// Duplicate claim names (step 7b) and invalid UTF-8, as in Parse; the
+	// canonical form is discarded. Draft-02 dropped the requirement that the
+	// payload be JCS-canonical, so any serialization of the claims is accepted.
+	if _, err := jcs.Canonicalize(msg.Payload); err != nil {
 		return nil, claimErr("", fmt.Errorf("aat: invalid PoP payload: %w", err))
-	}
-	if !bytes.Equal(msg.Payload, canonical) {
-		return nil, claimErr("", errors.New("aat: PoP payload is not JCS-canonical (§5.2)"))
 	}
 
 	var present map[string]json.RawMessage
@@ -95,6 +94,12 @@ func ParsePoP(compact string) (*PoP, error) {
 	var c PoPClaims
 	if err := exactjson.Unmarshal(msg.Payload, &c); err != nil {
 		return nil, claimErr(fieldOf(err), fmt.Errorf("aat: decode PoP claims: %w", err))
+	}
+	// A present aat_aud must identify the enforcement point, and "" identifies
+	// none; the decoded string cannot tell it from an absent one, so the
+	// distinction is drawn here.
+	if _, ok := present["aat_aud"]; ok && c.Audience == "" {
+		return nil, claimErr("aat_aud", errors.New("aat: PoP aat_aud is present but empty"))
 	}
 	if err := c.validate(); err != nil {
 		return nil, err
@@ -138,6 +143,9 @@ func (c PoPClaims) validate() error {
 	}
 	if c.TokenID == "" {
 		return claimErr("aat_id", errors.New("aat: PoP aat_id is empty (§5.2 Table 4)"))
+	}
+	if c.AATHash == "" {
+		return claimErr("aat_hash", errors.New("aat: PoP aat_hash is empty (draft-02 step 7c)"))
 	}
 	if c.Tool == "" {
 		return claimErr("aat_tool", errors.New("aat: PoP aat_tool is empty (§5.2 Table 4)"))

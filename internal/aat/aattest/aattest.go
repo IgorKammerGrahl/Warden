@@ -265,10 +265,15 @@ func (f *Fixture) Verifier() *aat.Verifier {
 func (f *Fixture) PoP(t testing.TB, tool string, args map[string]any) string {
 	t.Helper()
 	f.popSeq++
+	leaf, err := aat.Parse(f.Chain[len(f.Chain)-1])
+	if err != nil {
+		t.Fatalf("Parse leaf: %v", err)
+	}
 	compact, err := aat.SignPoP(aat.PoPClaims{
 		JTI:      fmt.Sprintf("c980f2a1-4a37-4e88-bb3c-9defd37c%04d", f.popSeq),
 		IssuedAt: f.now,
 		TokenID:  f.leafJTI,
+		AATHash:  aat.ParentHash(leaf),
 		Tool:     tool,
 		Args:     args,
 	}, f.leafHolder)

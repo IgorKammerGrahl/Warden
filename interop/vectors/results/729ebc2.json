@@ -355,9 +355,9 @@
   },
   "J.20.14": {
     "verdict": "DENY",
-    "step": "7b",
+    "step": "7c",
     "ref": "§7 steps 7a-7b, I6",
-    "detail": "aat: PoP: aat: PoP payload is not JCS-canonical (§5.2) (§7 steps 7a-7b, I6)"
+    "detail": "aat: PoP: aat: decode PoP claims: iat: json: cannot unmarshal number 1704067500.0 into Go value of type int64 (§7 steps 7a-7b, I6)"
   },
   "J.20.15": {
     "verdict": "DENY",
@@ -370,9 +370,9 @@
   },
   "J.20.17": {
     "verdict": "DENY",
-    "step": "7b",
-    "ref": "§7 steps 7a-7b, I6",
-    "detail": "aat: PoP: aat: PoP payload is not JCS-canonical (§5.2) (§7 steps 7a-7b, I6)"
+    "step": "7f",
+    "ref": "§7 step 7f",
+    "detail": "aat: PoP hta: jcs: the number 9007199254740993 does not survive RFC 8785 canonicalization: it canonicalizes to 9007199254740992, so the canonical form no longer names the value given (§7 step 7f)"
   },
   "J.20.2": {
     "verdict": "DENY",
@@ -405,7 +405,10 @@
     "detail": "aat: PoP aat_tool \"read_file\" is not the invoked tool \"search_index\" (§7 step 7e, §3.3.1)"
   },
   "J.20.7": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "7c",
+    "ref": "§7 step 7c",
+    "detail": "aat: PoP aat_hash \"6JQpH_zCOFYgK-F4EjOrO9yssdlA24Ygm3JRH6stIdk\" is not the leaf's \"yHJ-bnacngpOVnjU6f7i3KWcZKUpZ9vaVzCwspd5Bhc\" (§7 step 7c)"
   },
   "J.20.8": {
     "verdict": "DENY",
@@ -945,7 +948,7 @@
     "verdict": "DENY",
     "step": "7d",
     "ref": "§7 step 7d",
-    "detail": "aat: PoP aat_aud \"\" does not identify this enforcement point \"https://tools.example.com\" (§7 step 7d)"
+    "detail": "aat: PoP carries no aat_aud, and this enforcement point requires PoP audience binding (§7 step 7d)"
   },
   "J.6.10": {
     "verdict": "PERMIT"
@@ -963,7 +966,10 @@
     "verdict": "PERMIT"
   },
   "J.6.4": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "7d",
+    "ref": "§7 step 7d",
+    "detail": "aat: PoP aat_aud \"https://evil.example.com\" does not identify this enforcement point \"https://tools.example.com\" (§7 step 7d)"
   },
   "J.6.5": {
     "verdict": "PERMIT"

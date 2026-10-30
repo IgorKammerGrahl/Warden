@@ -3,6 +3,7 @@ package aat
 import (
 	"crypto/ed25519"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -201,6 +202,7 @@ func (f *chainFixture) pop(t testing.TB, chain []string, tool string, args map[s
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c0001",
 		IssuedAt: chainNow,
 		TokenID:  leaf.Claims.JTI,
+		AATHash:  ParentHash(leaf),
 		Tool:     tool,
 		Args:     args,
 	}, f.hops[len(chain)-1].holder)
@@ -538,6 +540,7 @@ func TestDenyI6PoPSignedByStranger(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c0002",
 		IssuedAt: chainNow,
 		TokenID:  leaf.Claims.JTI,
+		AATHash:  ParentHash(leaf),
 		Tool:     "read_file",
 		Args:     goodArgs,
 	}, strangerPriv)
@@ -738,26 +741,38 @@ func TestDenyPoPClaimFailures(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c0003",
 		IssuedAt: chainNow,
 		TokenID:  leaf.Claims.JTI,
+		AATHash:  ParentHash(leaf),
 		Tool:     "read_file",
 		Args:     goodArgs,
 	}
+	const here = "https://tools.example.com"
 
 	for _, tc := range []struct {
 		name     string
 		mutate   func(*PoPClaims)
-		audience string
+		audience string // this enforcement point's identifier
+		require  bool   // RequirePoPAudience
 		want     string
 	}{
 		{"aat_id names another token", func(c *PoPClaims) {
 			c.TokenID = "01957a41-0081-7c20-bf3a-00a0c91e0002"
-		}, "", "step 7c"},
+		}, here, false, "step 7c"},
+		{"aat_hash names another instance of the leaf", func(c *PoPClaims) {
+			c.AATHash = ParentHash(mintRaw(t, f.hops[2].claims, f.hops[2].signer))
+		}, here, false, "step 7c"},
 		{"aat_tool names another tool", func(c *PoPClaims) {
 			c.Tool = "list_dir"
-		}, "", "step 7e"},
+		}, here, false, "step 7e"},
 		{"iat outside the tolerance window", func(c *PoPClaims) {
 			c.IssuedAt = chainNow + DefaultPoPSkew + 1
-		}, "", "step 7g"},
-		{"audience required and absent", func(*PoPClaims) {}, "https://tools.example.com", "step 7d"},
+		}, here, false, "step 7g"},
+		{"audience required and absent", func(*PoPClaims) {}, here, true, "step 7d"},
+		{"aat_aud names another enforcement point, no policy", func(c *PoPClaims) {
+			c.Audience = "https://elsewhere.example"
+		}, here, false, "step 7d"},
+		{"aat_aud present, no identifier configured", func(c *PoPClaims) {
+			c.Audience = here
+		}, "", false, "step 7d"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := base
@@ -767,7 +782,7 @@ func TestDenyPoPClaimFailures(t *testing.T) {
 				t.Fatalf("SignPoP: %v", err)
 			}
 			v := f.verifier()
-			v.Audience = tc.audience
+			v.Audience, v.RequirePoPAudience = tc.audience, tc.require
 			err = v.Verify(chain, "read_file", goodArgs, popJWT)
 			if err == nil {
 				t.Fatalf("Verify permitted; want DENY mentioning %q", tc.want)
@@ -776,6 +791,87 @@ func TestDenyPoPClaimFailures(t *testing.T) {
 				t.Errorf("Verify error = %v, want one mentioning %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// signPoPPayload signs a PoP payload exactly as written, for the cases that
+// SignPoP, which always produces canonical JSON from a struct, cannot express.
+func signPoPPayload(t *testing.T, payload string, key ed25519.PrivateKey) string {
+	t.Helper()
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: PoPType}, []byte(payload), key)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	return compact
+}
+
+// TestPoPPayloadNeedNotBeJCS: draft-02 dropped the requirement that a PoP
+// payload be JCS-canonical (FINDINGS G1). Members out of order and spaces
+// after separators verify like the canonical form.
+func TestPoPPayloadNeedNotBeJCS(t *testing.T) {
+	f := newChainFixture(t)
+	chain := f.mint(t)
+	leaf, err := Parse(chain[2])
+	if err != nil {
+		t.Fatalf("Parse leaf: %v", err)
+	}
+	payload := `{"jti": "c980f2a1-4a37-4e88-bb3c-9defd37c0005", "iat": ` + fmt.Sprint(chainNow) +
+		`, "aat_id": "` + leaf.Claims.JTI + `", "aat_hash": "` + ParentHash(leaf) +
+		`", "aat_tool": "read_file", "hta": {"path": "/data/q3.pdf", "mode": "r"}}`
+	if err := f.verifier().Verify(chain, "read_file", goodArgs, signPoPPayload(t, payload, f.workerPriv)); err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+}
+
+// TestPoPClaimNamesMatchExactly is the case-variant check PLAN-02 asked of the
+// commit that dropped the PoP's JCS requirement, since only from here can a
+// variant follow its exact claim in the payload. "aat_haſh" (U+017F) folds to
+// aat_hash under Unicode simple folding; it must be an unknown member, so the
+// exact aat_hash decides, whichever of the two carries the right value.
+func TestPoPClaimNamesMatchExactly(t *testing.T) {
+	f := newChainFixture(t)
+	chain := f.mint(t)
+	leaf, err := Parse(chain[2])
+	if err != nil {
+		t.Fatalf("Parse leaf: %v", err)
+	}
+	right, wrong := ParentHash(leaf), ParentHash(mintRaw(t, f.hops[2].claims, f.hops[2].signer))
+	payload := func(exact, variant string) string {
+		return `{"jti":"c980f2a1-4a37-4e88-bb3c-9defd37c0006","iat":` + fmt.Sprint(chainNow) +
+			`,"aat_id":"` + leaf.Claims.JTI + `","aat_hash":"` + exact + `","aat_haſh":"` + variant +
+			`","aat_tool":"read_file","hta":{"path":"/data/q3.pdf","mode":"r"}}`
+	}
+	if err := f.verifier().Verify(chain, "read_file", goodArgs,
+		signPoPPayload(t, payload(right, wrong), f.workerPriv)); err != nil {
+		t.Errorf("exact aat_hash right, variant wrong: Verify = %v, want PERMIT", err)
+	}
+	err = f.verifier().Verify(chain, "read_file", goodArgs, signPoPPayload(t, payload(wrong, right), f.workerPriv))
+	if core.StepOf(err) != "7c" {
+		t.Errorf("exact aat_hash wrong, variant right: Verify = %v, want DENY at 7c", err)
+	}
+}
+
+// TestPoPHTANumbersAreAdmissible is draft-02 step 7f's first half: hta
+// 9007199254740993 canonicalizes to the same JCS as the argument
+// 9007199254740992, so the comparison alone would accept a PoP that never
+// committed to the value invoked.
+func TestPoPHTANumbersAreAdmissible(t *testing.T) {
+	f := newChainFixture(t)
+	chain := f.mint(t)
+	leaf, err := Parse(chain[2])
+	if err != nil {
+		t.Fatalf("Parse leaf: %v", err)
+	}
+	payload := `{"jti":"c980f2a1-4a37-4e88-bb3c-9defd37c0007","iat":` + fmt.Sprint(chainNow) +
+		`,"aat_id":"` + leaf.Claims.JTI + `","aat_hash":"` + ParentHash(leaf) +
+		`","aat_tool":"read_file","hta":{"n":9007199254740993}}`
+	pop, err := ParsePoP(signPoPPayload(t, payload, f.workerPriv))
+	if err != nil {
+		t.Fatalf("ParsePoP: %v", err)
+	}
+	err = sameCanonicalArgs(pop, map[string]any{"n": float64(9007199254740992)})
+	if core.StepOf(err) != "7f" {
+		t.Errorf("sameCanonicalArgs = %v, want DENY at 7f", err)
 	}
 }
 
@@ -791,6 +887,7 @@ func TestPoPAudienceBindingWhenRequired(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c0004",
 		IssuedAt: chainNow,
 		TokenID:  leaf.Claims.JTI,
+		AATHash:  ParentHash(leaf),
 		Tool:     "read_file",
 		Audience: aud,
 		Args:     goodArgs,
@@ -799,7 +896,7 @@ func TestPoPAudienceBindingWhenRequired(t *testing.T) {
 		t.Fatalf("SignPoP: %v", err)
 	}
 	v := f.verifier()
-	v.Audience = aud
+	v.Audience, v.RequirePoPAudience = aud, true
 	if err := v.Verify(chain, "read_file", goodArgs, popJWT); err != nil {
 		t.Fatalf("Verify: %v", err)
 	}

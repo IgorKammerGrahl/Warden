@@ -28,6 +28,34 @@
   The same key may be listed under more than one issuer. Both pairs are
   trusted, and wardend logs a warning naming the issuers.
 
+- **`-audience` is this enforcement point's identifier, and requiring
+  `aat_aud` is `-require-pop-audience`.** Previously `-audience X` meant
+  "every PoP must carry `aat_aud` X". Draft-02 separates the two: an
+  `aat_aud`, when present, must identify the enforcement point by exact
+  comparison with its configured identifier (§3.2, step 7d), whatever the
+  policy, and requiring one is a policy of its own. `-require-pop-audience`
+  defaults to on when `-audience` is set, so a deployment that passed
+  `-audience` keeps requiring `aat_aud` after upgrading. A PoP whose
+  `aat_aud` is not the identifier is now refused in every configuration,
+  including one with no `-audience`.
+
+  | Flags | PoP without `aat_aud` | PoP with `aat_aud` X | PoP with another `aat_aud` |
+  |---|---|---|---|
+  | neither | accepted | refused | refused |
+  | `-audience X` | refused | accepted | refused |
+  | `-audience X -require-pop-audience=false` | accepted | accepted | refused |
+  | `-require-pop-audience=false` | accepted | refused | refused |
+  | `-require-pop-audience=true` without `-audience` | refused at startup | | |
+
+  The startup error:
+
+  ```
+  wardend: -require-pop-audience=true needs -audience: an aat_aud identifies this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), and none is configured; set -audience <identifier>, or drop -require-pop-audience
+  ```
+
+  At startup wardend logs the policy in effect, for example
+  `audience policy: identifier="https://tools.example.com" require_pop_aud=true`.
+
 ### Security
 
 - **Repeated JSON member names** (76e0a76). Previously, in enforcing mode,

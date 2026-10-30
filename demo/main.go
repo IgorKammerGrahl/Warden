@@ -310,6 +310,7 @@ func (w *wire) attempt(a attempt) error {
 		JTI:      fmt.Sprintf("pop-%d-%s", w.id, a.tool),
 		IssuedAt: time.Now().Unix(),
 		TokenID:  a.leaf.Claims.JTI,
+		AATHash:  aat.ParentHash(a.leaf),
 		Tool:     a.tool,
 		Args:     argMap(args),
 	}, a.holder)

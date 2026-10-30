@@ -396,12 +396,14 @@ func (c *chain) popAt(i int, tool string, args json.RawMessage, mut func(*aat.Po
 		Args:     argMap(args),
 	}
 	if c.toks[i] != nil {
-		pc.TokenID = c.toks[i].Claims.JTI
+		pc.TokenID, pc.AATHash = c.toks[i].Claims.JTI, aat.ParentHash(c.toks[i])
 	} else {
 		// The token at i was refused by aat.Parse, so it has no readable jti.
 		// A syntactically valid identifier keeps the failure where the case
-		// puts it — in the chain — instead of in PoP encoding.
+		// puts it — in the chain — instead of in PoP encoding. aat_hash gets
+		// a placeholder for the same reason: the chain fails before 7c.
 		pc.TokenID = c.w.jti()
+		pc.AATHash = pc.TokenID
 	}
 	if mut != nil {
 		mut(&pc)

@@ -440,7 +440,7 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	if err := os.WriteFile(anchors, b, 0o600); err != nil {
 		t.Fatalf("write anchors: %v", err)
 	}
-	e, err := buildEnforcer(false, anchors, "", 8, 15*time.Minute, t.Logf)
+	e, err := buildEnforcer(false, anchors, audienceFlags{}, 8, 15*time.Minute, t.Logf)
 	if err != nil {
 		t.Fatalf("buildEnforcer: %v", err)
 	}
@@ -449,8 +449,36 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	}
 
 	// "Unlimited" is not one of the values §4.4 offers.
-	if _, err := buildEnforcer(false, anchors, "", 8, 0, t.Logf); err == nil {
+	if _, err := buildEnforcer(false, anchors, audienceFlags{}, 8, 0, t.Logf); err == nil {
 		t.Error("buildEnforcer accepted -max-token-lifetime 0")
+	}
+}
+
+// TestAudienceFlags: -audience is this enforcement point's identifier, and
+// -require-pop-audience is on by default exactly when there is one. Asking for
+// it without an identifier is a startup error, since nothing could satisfy it.
+func TestAudienceFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		flags   audienceFlags
+		want    bool
+		wantErr bool
+	}{
+		{"no identifier, flag left alone", audienceFlags{requirePoP: true}, false, false},
+		{"no identifier, flag set false", audienceFlags{requirePoPGiven: true}, false, false},
+		{"no identifier, flag set true", audienceFlags{requirePoP: true, requirePoPGiven: true}, false, true},
+		{"identifier, flag left alone", audienceFlags{identifier: "https://tools.example.com", requirePoP: true}, true, false},
+		{"identifier, flag set false", audienceFlags{identifier: "https://tools.example.com", requirePoPGiven: true}, false, false},
+	} {
+		got, err := tc.flags.resolve()
+		if got != tc.want || (err != nil) != tc.wantErr {
+			t.Errorf("%s: resolve = %t, %v; want %t, error %t", tc.name, got, err, tc.want, tc.wantErr)
+		}
+	}
+	err := run([]string{"-audit", "-", "-trust-anchors", "/dev/null", "-require-pop-audience=true", os.Args[0]},
+		strings.NewReader(""), io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "needs -audience") {
+		t.Errorf("run = %v, want the startup error for -require-pop-audience without -audience", err)
 	}
 }
 

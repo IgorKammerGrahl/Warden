@@ -43,11 +43,18 @@ type Verifier struct {
 	// symmetrically around now.
 	PoPSkew int64
 
-	// Audience, when non-empty, means this deployment requires PoP audience
-	// binding (§5.3 rule 3, §7 step 7d): the PoP JWT MUST carry a matching
-	// aat_aud. Empty means the deployment does not require it, which is the
-	// draft's default since aat_aud is OPTIONAL.
+	// Audience is this enforcement point's audience identifier: an aat_aud
+	// (step 7d) identifies the enforcement point when identical to it, by
+	// exact string comparison (draft-02 §3.2). Empty means no identifier is
+	// configured, so a PoP that carries aat_aud identifies nothing and is
+	// refused.
 	Audience string
+
+	// RequirePoPAudience refuses a PoP without aat_aud (step 7d). A present
+	// aat_aud must identify the enforcement point whatever this says; the
+	// policy decides only whether an absent one is acceptable. It needs
+	// Audience: without an identifier no aat_aud could pass.
+	RequirePoPAudience bool
 
 	// Now overrides the clock, for tests. nil means time.Now.
 	Now func() int64
@@ -88,10 +95,12 @@ func (v *Verifier) Verify(chain []string, tool string, args map[string]any, popJ
 // VerifyReport is Verify, additionally reporting what the run observed. The
 // error is the authorization decision; the Report is never part of it.
 //
-// The ordering is normative, not incidental. §5.3: an enforcement point MUST
-// complete chain verification (steps 1-6) before evaluating the PoP JWT, and a
-// valid PoP against an invalid chain MUST NOT authorize. So the PoP is not
-// touched until step 7, after the chain has been accepted whole.
+// The ordering is normative, not incidental. The chain (steps 1-5) is
+// verified whole before the PoP is looked at, and a valid PoP against an
+// invalid chain MUST NOT authorize. The PoP signature (7a, 7b) is then
+// checked before step 6, as draft-02 §8 says enforcement points SHOULD, so
+// that a presenter who does not hold the leaf key cannot make warden evaluate
+// argument constraints. The rest of step 7 follows step 6.
 func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any, popJWT string) (Report, error) {
 	var rep Report
 	// Step 1.
@@ -212,6 +221,12 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 			len(chain), leafDom.Depth)
 	}
 
+	// Steps 7a and 7b, ahead of step 6 (see the ordering note above).
+	pop, err := verifyPoPSignature(popJWT, leafTok)
+	if err != nil {
+		return rep, err
+	}
+
 	// Step 6a.
 	if leafDom.Caps == nil {
 		return rep, core.DenyAt("6a", "§7 step 6a",
@@ -223,8 +238,8 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 		return rep, err
 	}
 
-	// Step 7. Chain verification is complete; only now is the PoP looked at.
-	if err := v.verifyPoP(popJWT, leafTok, tool, args, now); err != nil {
+	// Steps 7c-7g.
+	if err := v.checkPoP(pop, leafTok, tool, args, now); err != nil {
 		return rep, err
 	}
 
@@ -382,24 +397,42 @@ func projectClaims(t Claims) (*core.Token, error) {
 }
 
 // verifyPoP is §7 step 7 and the §5.3 rejection list (I6).
-func (v *Verifier) verifyPoP(compact string, leaf *Token, tool string, args map[string]any, now int64) error {
-	// 7a, 7b.
+// verifyPoPSignature is steps 7a and 7b: the PoP verifies under the leaf
+// holder's key, and only then are its claims parsed.
+func verifyPoPSignature(compact string, leaf *Token) (*PoP, error) {
 	if half, err := verifySignature(compact, PoPType, leaf.Claims.Confirmation.JWK); err != nil {
-		return core.DenyAt("7"+half, "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
+		return nil, core.DenyAt("7"+half, "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
 	}
 	pop, err := ParsePoP(compact)
 	if err != nil {
-		return core.DenyAt(tokenStep(popClaimStep, err), "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
+		return nil, core.DenyAt(tokenStep(popClaimStep, err), "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
 	}
+	return pop, nil
+}
+
+// checkPoP is steps 7c to 7g, over a PoP whose signature has verified.
+func (v *Verifier) checkPoP(pop *PoP, leaf *Token, tool string, args map[string]any, now int64) error {
 	// 7c. leaf.Claims.JTI comes from a verified token, not from step 2c.
 	if pop.Claims.TokenID != leaf.Claims.JTI {
 		return core.DenyAt("7c", "§7 step 7c", "aat: PoP aat_id %q is not the leaf jti %q",
 			pop.Claims.TokenID, leaf.Claims.JTI)
 	}
-	// 7d. Audience binding is deployment policy; when required it is a MUST.
-	if v.Audience != "" && pop.Claims.Audience != v.Audience {
+	// 7c, aat_hash: the proof names this leaf token instance, not merely its
+	// jti, which a sibling derived by the same holder can share.
+	if want := ParentHash(leaf); pop.Claims.AATHash != want {
+		return core.DenyAt("7c", "§7 step 7c", "aat: PoP aat_hash %q is not the leaf's %q",
+			pop.Claims.AATHash, want)
+	}
+	// 7d. A present aat_aud must identify this enforcement point whatever the
+	// policy says; the policy decides only whether an absent one is
+	// acceptable.
+	switch {
+	case pop.Claims.Audience != "" && pop.Claims.Audience != v.Audience:
 		return core.DenyAt("7d", "§7 step 7d", "aat: PoP aat_aud %q does not identify this enforcement point %q",
 			pop.Claims.Audience, v.Audience)
+	case pop.Claims.Audience == "" && v.RequirePoPAudience:
+		return core.DenyAt("7d", "§7 step 7d",
+			"aat: PoP carries no aat_aud, and this enforcement point requires PoP audience binding")
 	}
 	// 7e. Exact string comparison, per §3.3.1: no normalization of any kind.
 	if pop.Claims.Tool != tool {
@@ -440,6 +473,12 @@ func sameCanonicalArgs(pop *PoP, args map[string]any) error {
 	hta, ok := payload["hta"]
 	if !ok {
 		return core.DenyAt("7c", "§5.2 Table 4", "aat: PoP has no hta member")
+	}
+	// Every number in hta, as written in the PoP, is admissible (draft-02
+	// step 7f): a literal that JCS would collapse onto another value makes the
+	// comparison below unable to tell two arguments apart.
+	if err := jcs.CheckNumbers(hta); err != nil {
+		return core.DenyAt("7f", "§7 step 7f", "aat: PoP hta: %w", err)
 	}
 	htaCanonical, err := jcs.Canonicalize(hta)
 	if err != nil {

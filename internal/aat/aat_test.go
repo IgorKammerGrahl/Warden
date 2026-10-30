@@ -537,8 +537,9 @@ func TestMintRefusesAmbiguousConstraintNumbers(t *testing.T) {
 	}
 }
 
-// TestPoPRoundTrip covers draft §5.2, including the whole-payload JCS
-// requirement: the bytes that were signed must already be JCS-canonical.
+// TestPoPRoundTrip covers the PoP claim set. SignPoP still emits a
+// JCS-canonical payload, which keeps it reproducible byte for byte, although
+// draft-02 no longer lets a verifier insist on one.
 func TestPoPRoundTrip(t *testing.T) {
 	priv, pub := keypair(t)
 
@@ -546,6 +547,7 @@ func TestPoPRoundTrip(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c1a45",
 		IssuedAt: 1741600300,
 		TokenID:  "01957a41-0081-7c20-bf3a-00a0c91e1234",
+		AATHash:  "qz05CjO1S-iTk93CGKmiB8y7bRUdUAe67kXzUwyMzUU",
 		Tool:     "read_file",
 		Audience: "https://tools.example.com",
 		Args: map[string]any{
@@ -577,7 +579,7 @@ func TestPoPRoundTrip(t *testing.T) {
 			payload, canonical)
 	}
 
-	if pop.Claims.TokenID != claims.TokenID || pop.Claims.Tool != claims.Tool ||
+	if pop.Claims.TokenID != claims.TokenID || pop.Claims.AATHash != claims.AATHash || pop.Claims.Tool != claims.Tool ||
 		pop.Claims.Audience != claims.Audience || pop.Claims.JTI != claims.JTI {
 		t.Errorf("round-trip claims = %+v, want %+v", pop.Claims, claims)
 	}
@@ -592,6 +594,7 @@ func TestPoPStructuralRules(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c1a45",
 		IssuedAt: 1741600300,
 		TokenID:  "01957a41-0081-7c20-bf3a-00a0c91e1234",
+		AATHash:  "qz05CjO1S-iTk93CGKmiB8y7bRUdUAe67kXzUwyMzUU",
 		Tool:     "read_file",
 		Args:     map[string]any{},
 	}
@@ -609,6 +612,7 @@ func TestPoPStructuralRules(t *testing.T) {
 		}},
 		{"iat absent", func(c *PoPClaims) { c.IssuedAt = 0 }},
 		{"aat_id empty", func(c *PoPClaims) { c.TokenID = "" }},
+		{"aat_hash empty", func(c *PoPClaims) { c.AATHash = "" }},
 		{"aat_tool empty", func(c *PoPClaims) { c.Tool = "" }},
 		{"hta absent", func(c *PoPClaims) { c.Args = nil }},
 	}
@@ -679,6 +683,7 @@ func TestPoPVerifyRejectsAlgKeyMismatch(t *testing.T) {
 		JTI:      "c980f2a1-4a37-4e88-bb3c-9defd37c1a45",
 		IssuedAt: 1741600300,
 		TokenID:  "01957a41-0081-7c20-bf3a-00a0c91e1234",
+		AATHash:  "qz05CjO1S-iTk93CGKmiB8y7bRUdUAe67kXzUwyMzUU",
 		Tool:     "read_file",
 		Args:     map[string]any{},
 	}, priv)

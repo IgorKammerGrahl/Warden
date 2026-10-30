@@ -61,8 +61,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	anchorsPath := fs.String("trust-anchors", "",
 		"path to a JSON array of trust anchors, each {\"iss\": <issuer URI>, \"jwk\": <public JWK>}; required unless -passthrough-only")
 	audience := fs.String("audience", "",
-		"require every PoP to carry a matching aat_aud (§7 step 7d); empty means this deployment does not require audience binding, "+
-			"which per §8.5 lets a PoP captured here replay at any other enforcement point that accepts the same chain — set it if there is more than one")
+		"this enforcement point's audience identifier (draft-02 §3.2): a PoP's aat_aud identifies it only when identical, "+
+			"and any other aat_aud is refused; empty means no identifier, so every PoP that carries aat_aud is refused. "+
+			"Set it when more than one enforcement point accepts the same chains, or a PoP captured here replays at the others")
+	requirePoPAud := fs.Bool("require-pop-audience", true,
+		"refuse a PoP that carries no aat_aud (step 7d); on by default when -audience is set, and an error without it")
 	maxDepth := fs.Int("max-delegation-depth", 8,
 		"the deployment's MAX_DELEGATION_DEPTH (§4.3); the draft recommends no value, topology decides")
 	maxLifetime := fs.Duration("max-token-lifetime", 90*24*time.Hour,
@@ -84,9 +87,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	// Built before the audit file is opened and before the upstream is
 	// spawned, so a misconfigured enforcing wardend fails without leaving a
 	// subprocess behind or a log file that records nothing.
-	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, *audience, *maxDepth, *maxLifetime, logger.Printf)
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	aud := audienceFlags{
+		identifier:      *audience,
+		requirePoP:      *requirePoPAud,
+		requirePoPGiven: given["require-pop-audience"],
+	}
+	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, aud, *maxDepth, *maxLifetime, logger.Printf)
 	if err != nil {
 		return err
+	}
+	if enforcer != nil {
+		v := enforcer.Verifier
+		logger.Printf("audience policy: identifier=%q require_pop_aud=%t", v.Audience, v.RequirePoPAudience)
 	}
 
 	var auditOut io.Writer = stderr
@@ -151,7 +165,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 // client. There is also no defensible default: a trust anchor is the deployment
 // naming who may issue authority, and guessing that is guessing the answer to
 // the only question the operator has to answer.
-func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth int, maxLifetime time.Duration,
+func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, maxDepth int, maxLifetime time.Duration,
 	warn func(format string, v ...any)) (*proxy.Enforcer, error) {
 	if passthroughOnly {
 		if anchorsPath != "" {
@@ -170,6 +184,10 @@ func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth 
 		return nil, fmt.Errorf("-max-token-lifetime is %s; §4.4 requires a finite positive bound, "+
 			"and \"unlimited\" is not one of the values it offers", maxLifetime)
 	}
+	requirePoP, err := aud.resolve()
+	if err != nil {
+		return nil, err
+	}
 	anchors, err := loadAnchors(anchorsPath, warn)
 	if err != nil {
 		return nil, err
@@ -182,10 +200,35 @@ func buildEnforcer(passthroughOnly bool, anchorsPath, audience string, maxDepth 
 				MaxIATSkew:         30, // §4.4 RECOMMENDED
 				MaxTokenLifetime:   int64(maxLifetime.Seconds()),
 			},
-			PoPSkew:  aat.DefaultPoPSkew,
-			Audience: audience,
+			PoPSkew:            aat.DefaultPoPSkew,
+			Audience:           aud.identifier,
+			RequirePoPAudience: requirePoP,
 		},
 	}, nil
+}
+
+// audienceFlags is how -audience and -require-pop-audience arrived. Whether the
+// require flag was given at all matters: left alone, it is on exactly when
+// there is an identifier to compare an aat_aud with.
+type audienceFlags struct {
+	identifier      string
+	requirePoP      bool
+	requirePoPGiven bool
+}
+
+// resolve returns whether a PoP must carry aat_aud. Asking for that with no
+// identifier is refused rather than ignored: no aat_aud could pass, so every
+// call would be denied, and the operator meant something else.
+func (a audienceFlags) resolve() (requirePoP bool, err error) {
+	if a.identifier == "" {
+		if a.requirePoPGiven && a.requirePoP {
+			return false, errors.New("-require-pop-audience=true needs -audience: an aat_aud identifies " +
+				"this enforcement point only by exact comparison with its audience identifier (draft-02 §3.2), " +
+				"and none is configured; set -audience <identifier>, or drop -require-pop-audience")
+		}
+		return false, nil
+	}
+	return a.requirePoP, nil
 }
 
 // loadAnchors reads the trust anchors: a JSON array of {"iss": <issuer URI>,
