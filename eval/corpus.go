@@ -362,7 +362,7 @@ func signRaw(alg string, payload []byte, key ed25519.PrivateKey, verifyKey *aat.
 	if alg == "" {
 		alg = "Ed25519"
 	}
-	hdr := mustMarshal(map[string]any{"alg": alg, "typ": "JWT"})
+	hdr := mustMarshal(map[string]any{"alg": alg, "typ": aat.TokenType})
 	input := b64.EncodeToString(hdr) + "." + b64.EncodeToString(payload)
 	switch alg {
 	case "none":

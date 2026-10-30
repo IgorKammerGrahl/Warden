@@ -42,13 +42,16 @@ var permitted = map[Algorithm]bool{Ed25519: true}
 var ErrSignature = errors.New("jws: signature verification failed")
 
 // Header is the JWS protected header. Unrecognized members are ignored per
-// RFC 7515 §4, except that any "crit" member is rejected: we understand no
-// extensions, and §4.1.11 requires rejection of what we do not understand.
+// RFC 7515 §4, except that a "crit" member is rejected whatever it holds.
+// Draft-02 §3.5 rejects a crit that is not a non-empty array of strings or
+// that lists a parameter the enforcement point does not understand, and we
+// understand none, so absence is the only crit that passes. Crit stays raw
+// because the shape is irrelevant: [] and null fail the same as a list.
 type Header struct {
-	Alg  Algorithm `json:"alg"`
-	Typ  string    `json:"typ,omitempty"`
-	Kid  string    `json:"kid,omitempty"`
-	Crit []string  `json:"crit,omitempty"`
+	Alg  Algorithm       `json:"alg"`
+	Typ  string          `json:"typ,omitempty"`
+	Kid  string          `json:"kid,omitempty"`
+	Crit json.RawMessage `json:"crit,omitempty"`
 }
 
 // Message is a parsed but UNVERIFIED JWS. Nothing in it may be trusted until
@@ -195,8 +198,8 @@ func (h Header) check() error {
 	if !permitted[h.Alg] {
 		return fmt.Errorf("jws: algorithm %q is not permitted", h.Alg)
 	}
-	if len(h.Crit) > 0 {
-		return fmt.Errorf("jws: unrecognized critical header parameters %v", h.Crit)
+	if h.Crit != nil {
+		return fmt.Errorf("jws: crit %s is present, and no critical header parameter is understood", h.Crit)
 	}
 	return nil
 }

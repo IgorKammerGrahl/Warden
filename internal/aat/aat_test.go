@@ -171,7 +171,7 @@ func TestParseMatchesClaimNamesExactly(t *testing.T) {
 		`"del_depth":0,"del_max_depth":3,"authorization_details":[` + capability + `],` +
 		`"JTI":"01957a41-0081-7c20-bf3a-00a0c91e9999","EXP":1741603660,"DEL_MAX_DEPTH":7,` +
 		`"AUTHORIZATION_DETAILS":[]}`
-	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, []byte(payload), priv)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: TokenType}, []byte(payload), priv)
 	if err != nil {
 		t.Fatalf("Sign: %v", err)
 	}

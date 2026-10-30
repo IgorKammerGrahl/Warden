@@ -240,6 +240,8 @@ func TestParseRejectsAlg(t *testing.T) {
 		{"Ed25519 lower case", `{"alg":"ed25519"}`},
 		{"alg not a string", `{"alg":1}`},
 		{"crit unrecognized", `{"alg":"Ed25519","crit":["exp"]}`},
+		{"crit empty (draft-02 J.7.15)", `{"alg":"Ed25519","crit":[]}`},
+		{"crit null", `{"alg":"Ed25519","crit":null}`},
 		{"duplicate alg, none first", `{"alg":"none","alg":"Ed25519"}`},
 		{"duplicate alg, Ed25519 first", `{"alg":"Ed25519","alg":"none"}`},
 	}

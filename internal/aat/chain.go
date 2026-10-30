@@ -161,7 +161,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	for i := 1; i < len(chain); i++ {
 		// 4a, 4b: the child is signed by the parent's holder key, so choosing
 		// that key is what step 4 does and why the loop cannot be reordered.
-		if err := verifySignature(chain[i], parentTok.Claims.Confirmation.JWK); err != nil {
+		if err := verifySignature(chain[i], TokenType, parentTok.Claims.Confirmation.JWK); err != nil {
 			return rep, core.Deny("§7 steps 4a-4b, I1", "aat: chain[%d]: %w", i, err)
 		}
 		// 4b1-4b5: "after signature verification, verify required claims are
@@ -239,7 +239,7 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 	var last error
 	anchored := false
 	for _, anchor := range v.TrustAnchors {
-		if err := verifySignature(compact, anchor); err == nil {
+		if err := verifySignature(compact, TokenType, anchor); err == nil {
 			anchored = true
 			break
 		} else {
@@ -262,8 +262,8 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 	return tok, nil
 }
 
-// verifySignature enforces §7's ordering for one token: algorithm, then
-// signature. Parsing the claims is the caller's next step and a different
+// verifySignature enforces §7's ordering for one token: algorithm and type,
+// then signature. Parsing the claims is the caller's next step and a different
 // clause — 3b's second sentence for the root, 4b1-4b5 for a link — so the two
 // failures never share one citation.
 //
@@ -272,7 +272,7 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 // defers — the payload comes back as bytes, and nothing reads a claim out of it
 // until Parse runs, which is after ed25519.Verify has succeeded over exactly
 // those bytes.
-func verifySignature(compact string, key *JWK) error {
+func verifySignature(compact, typ string, key *JWK) error {
 	msg, err := jws.Parse(compact)
 	if err != nil {
 		return err
@@ -282,6 +282,11 @@ func verifySignature(compact string, key *JWK) error {
 	// an alternate interpretation.
 	if err := key.checkAlgorithm(msg.Header.Alg); err != nil {
 		return err
+	}
+	// The typ half of draft-02 steps 3a, 4a and 7a, also before the
+	// signature. Compared exactly: the draft names one value per role.
+	if msg.Header.Typ != typ {
+		return fmt.Errorf("aat: typ is %q, want %q (draft-02 §3.5)", msg.Header.Typ, typ)
 	}
 	pub, err := key.PublicKey()
 	if err != nil {
@@ -359,18 +364,7 @@ func (v *Verifier) verifyPoP(compact string, leaf *Token, tool string, args map[
 }
 
 func verifyThenParsePoP(compact string, key *JWK) (*PoP, error) {
-	msg, err := jws.Parse(compact)
-	if err != nil {
-		return nil, err
-	}
-	if err := key.checkAlgorithm(msg.Header.Alg); err != nil {
-		return nil, err
-	}
-	pub, err := key.PublicKey()
-	if err != nil {
-		return nil, err
-	}
-	if err := msg.Verify(pub); err != nil {
+	if err := verifySignature(compact, PoPType, key); err != nil {
 		return nil, err
 	}
 	return ParsePoP(compact)

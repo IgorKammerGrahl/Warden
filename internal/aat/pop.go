@@ -57,7 +57,7 @@ func SignPoP(c PoPClaims, key ed25519.PrivateKey) (string, error) {
 		return "", fmt.Errorf("aat: canonicalize PoP claims: %w", err)
 	}
 
-	return jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, payload, key)
+	return jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: PoPType}, payload, key)
 }
 
 // ParsePoP decodes and structurally validates a PoP JWT without verifying it.

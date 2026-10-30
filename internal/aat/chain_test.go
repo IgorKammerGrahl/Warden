@@ -41,7 +41,7 @@ func mintRaw(t testing.TB, c Claims, key ed25519.PrivateKey) *Token {
 	if err != nil {
 		t.Fatalf("mintRaw: marshal: %v", err)
 	}
-	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, raw, key)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: TokenType}, raw, key)
 	if err != nil {
 		t.Fatalf("mintRaw: sign: %v", err)
 	}
@@ -399,6 +399,53 @@ func mustMint(t testing.TB, c Claims, key ed25519.PrivateKey) *Token {
 }
 
 // I6: proof of possession. A PoP signed by a key that is not the leaf holder's.
+// TestDenyWrongTyp is draft-02 §3.5 explicit typing, checked with the alg at
+// steps 3a, 4a and 7a: a token is "aat+jwt", a PoP JWT is "aat-pop+jwt", and
+// an absent typ is not either. Each case re-signs one JWS with its own key, so
+// the signature verifies and typ is the only fault.
+func TestDenyWrongTyp(t *testing.T) {
+	f := newChainFixture(t)
+	resign := func(compact, typ string, key ed25519.PrivateKey) string {
+		t.Helper()
+		msg, err := jws.Parse(compact)
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		out, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: typ}, msg.Payload, key)
+		if err != nil {
+			t.Fatalf("Sign: %v", err)
+		}
+		return out
+	}
+	const popSlot = -1
+	for _, tc := range []struct {
+		name      string
+		hop       int
+		typ, want string
+	}{
+		{"root without typ", 0, "", "steps 3a-3b"},
+		{"root typed as a PoP", 0, PoPType, "steps 3a-3b"},
+		{"leaf without typ", 2, "", "steps 4a-4b"},
+		{"leaf typed as a plain JWT", 2, "JWT", "steps 4a-4b"},
+		{"PoP without typ", popSlot, "", "steps 7a-7b"},
+		{"an AAT in the PoP slot", popSlot, TokenType, "steps 7a-7b"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chain := f.mint(t)
+			pop := f.pop(t, chain, "read_file", goodArgs)
+			if tc.hop == popSlot {
+				pop = resign(pop, tc.typ, f.hops[2].holder)
+			} else {
+				chain[tc.hop] = resign(chain[tc.hop], tc.typ, f.hops[tc.hop].signer)
+			}
+			err := f.verifier().Verify(chain, "read_file", goodArgs, pop)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "typ") {
+				t.Errorf("Verify error = %v, want a typ denial citing %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestDenyI6PoPSignedByStranger(t *testing.T) {
 	f := newChainFixture(t)
 	chain := f.mint(t)

@@ -24,6 +24,14 @@ import (
 	"github.com/igorkg/warden/internal/exactjson"
 )
 
+// TokenType and PoPType are the JWS typ values of draft-02 §3.5. Explicit
+// typing keeps an AAT from being accepted where a PoP JWT is expected, and the
+// reverse.
+const (
+	TokenType = "aat+jwt"
+	PoPType   = "aat-pop+jwt"
+)
+
 // DefaultMaxTokenSize is the value draft §4.3.1 RECOMMENDS.
 const DefaultMaxTokenSize = 65536
 
@@ -143,7 +151,7 @@ func Mint(c Claims, key ed25519.PrivateKey) (*Token, error) {
 		return nil, fmt.Errorf("aat: canonicalize claims: %w", err)
 	}
 
-	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: "JWT"}, payload, key)
+	compact, err := jws.Sign(jws.Header{Alg: jws.Ed25519, Typ: TokenType}, payload, key)
 	if err != nil {
 		return nil, err
 	}
