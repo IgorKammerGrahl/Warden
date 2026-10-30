@@ -3,6 +3,8 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/igorkg/warden/internal/exactjson"
 )
@@ -75,8 +77,10 @@ func ParseCapabilities(details []json.RawMessage) (*Capabilities, error) {
 				"core: %q entry has no tools member; MUST include one", CapabilityType)
 		}
 		caps := &Capabilities{Tools: make(map[string]ConstraintMap, len(entry.Tools))}
-		for tool, rawMap := range entry.Tools {
-			cm, err := parseConstraintMap(rawMap)
+		// Every map here is walked in key order, so which of several defects
+		// is reported, and the audit text with it, is the same on every run.
+		for _, tool := range slices.Sorted(maps.Keys(entry.Tools)) {
+			cm, err := parseConstraintMap(entry.Tools[tool])
 			if err != nil {
 				return nil, fmt.Errorf("core: tool %q: %w", tool, err)
 			}
@@ -98,8 +102,8 @@ func parseConstraintMap(raw json.RawMessage) (ConstraintMap, error) {
 		return nil, Deny("§3.3", "constraint map is null")
 	}
 	cm := make(ConstraintMap, len(obj))
-	for arg, rawConstraint := range obj {
-		c, err := ParseConstraint(rawConstraint)
+	for _, arg := range slices.Sorted(maps.Keys(obj)) {
+		c, err := ParseConstraint(obj[arg])
 		if err != nil {
 			return nil, fmt.Errorf("argument %q: %w", arg, err)
 		}
@@ -125,8 +129,9 @@ func (c *Capabilities) tools() map[string]ConstraintMap {
 // trivially passes, a nil parent authorizes nothing so any non-empty child
 // fails at p1.
 func CheckI4(child, parent *Capabilities) error {
-	parentTools := parent.tools()
-	for tool, childMap := range child.tools() {
+	parentTools, childTools := parent.tools(), child.tools()
+	for _, tool := range slices.Sorted(maps.Keys(childTools)) {
+		childMap := childTools[tool]
 		parentMap, ok := parentTools[tool]
 		if !ok {
 			return Deny("§7 step 4p1, I4",
@@ -148,7 +153,7 @@ func CheckI4(child, parent *Capabilities) error {
 						"a non-empty parent map requires exactly the same key set",
 					tool, len(childMap), len(parentMap))
 			}
-			for arg := range parentMap {
+			for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
 				if _, ok := childMap[arg]; !ok {
 					return Deny("§7 step 4p2, I4",
 						"core: tool %q: child constraint map drops the parent's argument key %q",
@@ -159,8 +164,8 @@ func CheckI4(child, parent *Capabilities) error {
 
 		// p4. When p3 applied the parent map is empty and this loop is empty
 		// too; when p2 applied the key sets are equal and every lookup hits.
-		for arg, parentConstraint := range parentMap {
-			if !Subsumes(childMap[arg], parentConstraint) {
+		for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
+			if !Subsumes(childMap[arg], parentMap[arg]) {
 				return Deny("§4.5, §7 step 4p4, I4",
 					"core: tool %q argument %q: child constraint does not subsume the parent's",
 					tool, arg)
@@ -186,14 +191,15 @@ func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 	if len(cm) == 0 {
 		return nil // §3.3: an empty constraint map is open-world.
 	}
-	for name := range args {
+	for _, name := range slices.Sorted(maps.Keys(args)) {
 		if _, ok := cm[name]; !ok {
 			return Deny("§7 step 6b, §3.3 closed-world",
 				"core: tool %q: argument %q is not named in the constraint map",
 				tool, name)
 		}
 	}
-	for name, constraint := range cm {
+	for _, name := range slices.Sorted(maps.Keys(cm)) {
+		constraint := cm[name]
 		v, ok := args[name]
 		if !ok {
 			return Deny("§7 step 6b, §3.3 closed-world",

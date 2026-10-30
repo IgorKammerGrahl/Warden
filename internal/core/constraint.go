@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -154,7 +155,7 @@ func parseConstraint(raw []byte, depth int) (*Constraint, error) {
 		// omitting it silently is precisely what breaks attenuation.
 		return nil, Deny("§3.5.2", "constraint: unrecognized constraint_type %q", typ)
 	}
-	for name := range obj {
+	for _, name := range slices.Sorted(maps.Keys(obj)) { // key order: the same member is named every run
 		if name == "constraint_type" || slices.Contains(allowed, name) {
 			continue
 		}
