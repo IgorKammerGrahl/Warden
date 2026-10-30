@@ -8,7 +8,7 @@ commit as any change to the order or to an open item.
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Branch | `feat/draft-02`, unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
-| Baseline at `caece98` | by verdict 197 PASS / 32 FAIL; by verdict and step 176 PASS, 32 verdict FAIL, 21 step-only FAIL |
+| Baseline at `cdf206f` | by verdict 203 PASS / 26 FAIL; by verdict and step 182 PASS, 26 verdict FAIL, 21 step-only FAIL |
 
 ## Rules
 
@@ -24,7 +24,8 @@ commit as any change to the order or to an open item.
 | `main` | `d49e9e0` | Exact member-name matching (`internal/exactjson`) |
 | `main` | `ebdcf1a`, `8bba099` | `CHANGELOG.md` entry, final text. `main` pushed to `origin` at `8bba099` |
 | `feat/draft-02` | `7b2d802` | `FINDINGS-02.md` |
-| `feat/draft-02` | `caece98` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
+| `feat/draft-02` | `c040c30` | JWS alg `"Ed25519"` (RFC 9864); `"EdDSA"` refused |
+| `feat/draft-02` | `cdf206f` | Phase 3 step 1: `typ` per role, compared exactly; any `crit` refused. J.7.1-J.7.4, J.7.7 and J.7.15 now agree on verdict and step |
 
 ## Phase 2: harness (approved)
 
