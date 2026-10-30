@@ -15,6 +15,7 @@ migrating from -01 to -02.
 **Needs author decision**
 
 - T1. Duplicate members in the JWS Protected Header: reject or last-wins (Section 3).
+- T2. Comparing `typ`: exact strings, or media-type equivalence per RFC 7515 Section 4.1.9 (Section 3).
 - G3d. `1e400` in an unrecognized claim: the verdict depends on the parser (Section 1).
 - G4b/c. A typeless or non-object `authorization_details` element: ignored or malformed (Section 1).
 - G5d. A `kid` that matches no configured trust anchor (Section 1).
@@ -33,6 +34,7 @@ migrating from -01 to -02.
 - G8. NumericDate values of zero or below.
 - B2. MAX_TOKEN_LIFETIME at equality.
 - B3. MAX_TOKEN_SIZE and MAX_CHAIN_SIZE at the limit.
+- A `crit` that lists a registered parameter, e.g. `"crit":["alg"]` (base J.7.6): Section 3.5 rejects only a parameter the enforcement point does not understand, RFC 7515 Section 4.1.11 lets a recipient reject this one (MAY), and no vector covers it. Warden rejects it.
 
 Every proposed vector below changes one thing in an existing vector, named as
 its base, so that change is its only fault or its only relaxation.
@@ -133,6 +135,14 @@ and nothing in the suite would have flagged them.
 - **Draft:** Appendix F says -02 "rejects duplicate JSON members". The Section 8 closing note limits the rule to "in claims and in arguments" (steps 3b, 4b, 6b and 7b). Steps 3a, 4a and 7a, and Section 3.5, say nothing about the header.
 - **Consequence:** RFC 7515 Section 4 lets a JWS parser either reject duplicate header parameter names or keep the lexically last one. Take a validly signed root with protected header `{"alg":"Ed25519","typ":"aat-pop+jwt","typ":"aat+jwt"}`: a last-wins verifier reads `typ` as `aat+jwt` and permits, and a rejecting verifier denies. Both conform to -02 today, so no vector can pin the verdict. This is a determinism problem rather than a type-confusion attack, because RFC 7515 does not allow first-wins.
 - **Suggest:** steps 3a, 4a and 7a reject duplicate header member names, for the reason Section 8 gives for claims. Add the root above as DENY at 3a, and the same with a PoP header (DENY at 7a).
+
+### T2. Comparing `typ` values (medium)
+
+- **Draft:** Section 3.5 ("Enforcement points MUST reject an AAT whose `typ` is absent or is not `aat+jwt`, and MUST reject a PoP JWT whose `typ` is absent or is not `aat-pop+jwt`"); steps 3a, 4a and 7a ("Verify the JWS typ header equals").
+- **Consequence:** RFC 7515 Section 4.1.9 requires a recipient to treat a `typ` value with no "/" as if "application/" were prepended, and media type names are case-insensitive (RFC 6838 Section 4.2). Read that way, `application/aat+jwt` and `AAT+JWT` both name the type `aat+jwt`, and a verifier accepts them. Read as "equals", the same tokens are rejected. Both readings conform to -02 today, so no vector can pin the verdict. RFC 9068 Section 4 settles the question for its own type by naming both forms: the `typ` value is "`at+jwt`" or "`application/at+jwt`".
+- **Suite:** every header carries `aat+jwt`, `aat-pop+jwt` or a deliberately wrong value; none carries `application/aat+jwt` or a case variant.
+- **Proposed vectors** (base J.1): (a) root `typ` `application/aat+jwt`; (b) root `typ` `AAT+JWT`; (c) PoP `typ` `application/aat-pop+jwt`; (d) PoP `typ` `AAT-POP+JWT`. The verdict is whichever Section 3.5 chooses. Suggest stating the rule there, for example RFC 9068's (accept the bare and the `application/` form) or exact strings only.
+- **Warden:** compares exactly, so it denies (a) and (b) at 3a and (c) and (d) at 7a.
 
 ## 4. Boundary values without a PERMIT vector (found in passing)
 
