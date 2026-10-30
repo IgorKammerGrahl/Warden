@@ -91,46 +91,33 @@ func main() {
 }
 
 func run(path, out string, verbose bool) error {
-	raw, err := os.ReadFile(path)
+	s, err := load(path)
 	if err != nil {
 		return err
 	}
-	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != pinnedSuite {
-		return fmt.Errorf("%s has SHA-256 %x, want the pinned %s", path, sum, pinnedSuite)
-	}
-	var s suite
-	if err := json.Unmarshal(raw, &s); err != nil {
-		return err
-	}
-	var anchors []*aat.JWK
-	for i := range s.TrustAnchors {
-		anchors = append(anchors, &s.TrustAnchors[i].JWK)
-	}
+	outcomes := evaluate(s)
 
-	results := make(map[string]result, len(s.Vectors))
+	results := make(map[string]result, len(outcomes))
 	var failVerdict, failStep []string
-	for _, v := range s.Vectors {
-		r, mapping := decide(s, anchors, v)
-		results[v.ID] = r
-		want := expectedStep(v)
-		line := fmt.Sprintf("%-8s expected %-6s %-4s got %-6s %-4s", v.ID,
-			v.Expected.Verdict, want, r.Verdict, r.Step)
+	for i, o := range outcomes {
+		results[o.id] = o.result
 		switch {
-		case r.Verdict != v.Expected.Verdict:
-			failVerdict = append(failVerdict, line)
-		case r.Verdict == "DENY" && r.Step != want:
-			failStep = append(failStep, line)
+		case !o.verdictOK:
+			failVerdict = append(failVerdict, o.line)
+		case !o.stepOK:
+			failStep = append(failStep, o.line)
 		}
 		if verbose {
-			fmt.Println(line)
-			fmt.Printf("         policy: %s\n", mapping)
+			v := s.Vectors[i]
+			fmt.Println(o.line)
+			fmt.Printf("         policy: %s\n", o.mapping)
 			if len(v.ReplayState) > 0 && string(v.ReplayState) != "null" {
 				var compact bytes.Buffer
 				_ = json.Compact(&compact, v.ReplayState)
 				fmt.Printf("         replay_state: %s (not checked: warden tracks no PoP jti yet)\n", compact.String())
 			}
-			if r.Verdict == "DENY" {
-				fmt.Printf("         ref %q: %s\n", r.Ref, r.Detail)
+			if o.Verdict == "DENY" {
+				fmt.Printf("         ref %q: %s\n", o.Ref, o.Detail)
 			}
 		}
 	}
@@ -146,7 +133,7 @@ func run(path, out string, verbose bool) error {
 		return err
 	}
 
-	n := len(s.Vectors)
+	n := len(outcomes)
 	fmt.Printf("suite %s: %d vectors; results in %s\n", pinnedSuite[:12], n, out)
 	fmt.Printf("by verdict:          %d PASS / %d FAIL\n", n-len(failVerdict), len(failVerdict))
 	fmt.Printf("by verdict and step: %d PASS, %d FAIL verdict, %d FAIL step only\n",
@@ -158,6 +145,52 @@ func run(path, out string, verbose bool) error {
 		fmt.Printf("--- %s:\n%s\n", group.name, strings.Join(group.lines, "\n"))
 	}
 	return nil
+}
+
+// load reads the suite at path and refuses it unless it is the pinned one.
+func load(path string) (suite, error) {
+	var s suite
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return s, err
+	}
+	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != pinnedSuite {
+		return s, fmt.Errorf("%s has SHA-256 %x, want the pinned %s", path, sum, pinnedSuite)
+	}
+	return s, json.Unmarshal(raw, &s)
+}
+
+// outcome is one vector's result and whether warden agrees with the vector:
+// on the verdict, and on the verdict and, for a DENY, the draft-02 step.
+type outcome struct {
+	result
+	id                string
+	verdictOK, stepOK bool
+	line, mapping     string
+}
+
+// evaluate decides every vector in suite order.
+func evaluate(s suite) []outcome {
+	var anchors []*aat.JWK
+	for i := range s.TrustAnchors {
+		anchors = append(anchors, &s.TrustAnchors[i].JWK)
+	}
+	outcomes := make([]outcome, 0, len(s.Vectors))
+	for _, v := range s.Vectors {
+		r, mapping := decide(s, anchors, v)
+		want := expectedStep(v)
+		verdictOK := r.Verdict == v.Expected.Verdict
+		outcomes = append(outcomes, outcome{
+			result:    r,
+			id:        v.ID,
+			verdictOK: verdictOK,
+			stepOK:    verdictOK && (r.Verdict == "PERMIT" || r.Step == want),
+			line: fmt.Sprintf("%-8s expected %-6s %-4s got %-6s %-4s", v.ID,
+				v.Expected.Verdict, want, r.Verdict, r.Step),
+			mapping: mapping,
+		})
+	}
+	return outcomes
 }
 
 // decide runs one vector and describes how its policy was mapped onto warden.

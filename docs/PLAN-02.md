@@ -13,6 +13,7 @@ commit as any change to the order or to an open item.
 ## Rules
 
 - Every commit: `go test ./...` green (apart from `determinism/` until step 15), `go run ./interop/vectors` run, and its results file and summary updated.
+- The ratchet: `interop/vectors/ratchet.json` lists every vector that agrees with the suite, on verdict and on verdict and step, and `TestRatchet` fails if a listed vector stops agreeing. A commit that makes vectors agree adds their IDs to the lists in the same commit; the test logs each one it finds unlisted.
 - A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass.
 - Ask for the model and effort before each phase that edits code.
 
