@@ -63,12 +63,12 @@ func SignPoP(c PoPClaims, key ed25519.PrivateKey) (string, error) {
 // ParsePoP decodes and structurally validates a PoP JWT without verifying it.
 func ParsePoP(compact string) (*PoP, error) {
 	if err := checkSize("PoP", len(compact)); err != nil {
-		return nil, err
+		return nil, claimErr("", err)
 	}
 
 	msg, err := jws.Parse(compact)
 	if err != nil {
-		return nil, err
+		return nil, claimErr("", err)
 	}
 
 	// §5.2 makes canonical serialization a MUST on the producer, so a payload
@@ -76,25 +76,25 @@ func ParsePoP(compact string) (*PoP, error) {
 	// rejects duplicate claim names and invalid UTF-8, as in Parse.
 	canonical, err := jcs.Canonicalize(msg.Payload)
 	if err != nil {
-		return nil, fmt.Errorf("aat: invalid PoP payload: %w", err)
+		return nil, claimErr("", fmt.Errorf("aat: invalid PoP payload: %w", err))
 	}
 	if !bytes.Equal(msg.Payload, canonical) {
-		return nil, errors.New("aat: PoP payload is not JCS-canonical (§5.2)")
+		return nil, claimErr("", errors.New("aat: PoP payload is not JCS-canonical (§5.2)"))
 	}
 
 	var present map[string]json.RawMessage
 	if err := json.Unmarshal(msg.Payload, &present); err != nil {
-		return nil, fmt.Errorf("aat: PoP payload is not a JSON object: %w", err)
+		return nil, claimErr("", fmt.Errorf("aat: PoP payload is not a JSON object: %w", err))
 	}
 	for _, name := range requiredPoPClaims {
 		if _, ok := present[name]; !ok {
-			return nil, fmt.Errorf("aat: required PoP claim %q is absent (§5.2 Table 4)", name)
+			return nil, claimErr(name, fmt.Errorf("aat: required PoP claim %q is absent (§5.2 Table 4)", name))
 		}
 	}
 
 	var c PoPClaims
 	if err := exactjson.Unmarshal(msg.Payload, &c); err != nil {
-		return nil, fmt.Errorf("aat: decode PoP claims: %w", err)
+		return nil, claimErr(fieldOf(err), fmt.Errorf("aat: decode PoP claims: %w", err))
 	}
 	if err := c.validate(); err != nil {
 		return nil, err
@@ -128,22 +128,22 @@ func (p *PoP) SigningInput() []byte { return p.msg.SigningInput }
 
 func (c PoPClaims) validate() error {
 	if c.JTI == "" {
-		return errors.New("aat: PoP jti is empty (§5.2 Table 4)")
+		return claimErr("jti", errors.New("aat: PoP jti is empty (§5.2 Table 4)"))
 	}
 	if err := checkUUIDCase("PoP jti", c.JTI); err != nil {
-		return err
+		return claimErr("jti", err)
 	}
 	if c.IssuedAt <= 0 {
-		return fmt.Errorf("aat: PoP iat is %d, want a positive NumericDate", c.IssuedAt)
+		return claimErr("iat", fmt.Errorf("aat: PoP iat is %d, want a positive NumericDate", c.IssuedAt))
 	}
 	if c.TokenID == "" {
-		return errors.New("aat: PoP aat_id is empty (§5.2 Table 4)")
+		return claimErr("aat_id", errors.New("aat: PoP aat_id is empty (§5.2 Table 4)"))
 	}
 	if c.Tool == "" {
-		return errors.New("aat: PoP aat_tool is empty (§5.2 Table 4)")
+		return claimErr("aat_tool", errors.New("aat: PoP aat_tool is empty (§5.2 Table 4)"))
 	}
 	if c.Args == nil {
-		return errors.New("aat: PoP hta is absent or null (§5.2 Table 4)")
+		return claimErr("hta", errors.New("aat: PoP hta is absent or null (§5.2 Table 4)"))
 	}
 	return nil
 }

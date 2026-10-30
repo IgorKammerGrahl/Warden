@@ -95,7 +95,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	var rep Report
 	// Step 1.
 	if len(chain) == 0 {
-		return rep, core.Deny("§7 step 1", "aat: empty chain")
+		return rep, core.DenyAt("1", "§7 step 1", "aat: empty chain")
 	}
 	now := v.now()
 
@@ -103,7 +103,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	total := 0
 	for i, compact := range chain {
 		if err := checkSize(fmt.Sprintf("chain[%d]", i), len(compact)); err != nil {
-			return rep, core.Deny("§7 step 2a, §4.3.1", "aat: %w", err)
+			return rep, core.DenyAt("2a", "§7 step 2a, §4.3.1", "aat: %w", err)
 		}
 		total += len(compact)
 	}
@@ -112,7 +112,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 			MaxStackSize)
 	}
 	if total > MaxStackSize {
-		return rep, core.Deny("§7 step 2b", "aat: chain is %d bytes, exceeds MaxStackSize %d",
+		return rep, core.DenyAt("2b", "§7 step 2b", "aat: chain is %d bytes, exceeds MaxStackSize %d",
 			total, MaxStackSize)
 	}
 
@@ -124,10 +124,10 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	for i, compact := range chain {
 		jti, err := extractJTI(compact)
 		if err != nil {
-			return rep, core.Deny("§7 step 2c", "aat: chain[%d]: %w", i, err)
+			return rep, core.DenyAt("2c", "§7 step 2c", "aat: chain[%d]: %w", i, err)
 		}
 		if _, dup := seen[jti]; dup {
-			return rep, core.Deny("§7 step 2c, cycle detection",
+			return rep, core.DenyAt("2c", "§7 step 2c, cycle detection",
 				"aat: jti %q appears more than once in the presented chain",
 				jti)
 		}
@@ -141,7 +141,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	}
 	rootDom, err := project(rootTok)
 	if err != nil {
-		return rep, fmt.Errorf("aat: root: %w", err) // project cites its own clause
+		return rep, core.AtStep(tokenStep(rootClaimStep, err), fmt.Errorf("aat: root: %w", err)) // project cites its own clause
 	}
 	if err := core.CheckRoot(rootDom, now, v.Limits); err != nil {
 		return rep, err
@@ -149,7 +149,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	// 3d. Position, not shape: par_hash is forbidden here because this token is
 	// chain[0], which is the only thing that makes it a root.
 	if rootTok.Claims.ParentHash != "" {
-		return rep, core.Deny("§7 step 3d",
+		return rep, core.DenyAt("3d", "§7 step 3d",
 			"aat: root carries par_hash %q; §3.2 Table 1 forbids it on a root token",
 			rootTok.Claims.ParentHash)
 	}
@@ -161,26 +161,26 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	for i := 1; i < len(chain); i++ {
 		// 4a, 4b: the child is signed by the parent's holder key, so choosing
 		// that key is what step 4 does and why the loop cannot be reordered.
-		if err := verifySignature(chain[i], TokenType, parentTok.Claims.Confirmation.JWK); err != nil {
-			return rep, core.Deny("§7 steps 4a-4b, I1", "aat: chain[%d]: %w", i, err)
+		if half, err := verifySignature(chain[i], TokenType, parentTok.Claims.Confirmation.JWK); err != nil {
+			return rep, core.DenyAt("4"+half, "§7 steps 4a-4b, I1", "aat: chain[%d]: %w", i, err)
 		}
 		// 4b1-4b5: "after signature verification, verify required claims are
 		// present". A claim defect is not a key-binding defect, and citing 4a-4b
 		// for one tells the operator the signature failed when it verified.
 		childTok, err := Parse(chain[i])
 		if err != nil {
-			return rep, core.Deny("§7 steps 4b1-4b5", "aat: chain[%d]: %w", i, err)
+			return rep, core.DenyAt(tokenStep(childClaimStep, err), "§7 steps 4b1-4b5", "aat: chain[%d]: %w", i, err)
 		}
 		// 4b5, the half Parse cannot answer: par_hash is REQUIRED here because
 		// this token has a parent, not because of anything in its own claims.
 		if childTok.Claims.ParentHash == "" {
-			return rep, core.Deny("§7 step 4b5",
+			return rep, core.DenyAt("4b5", "§7 step 4b5",
 				"aat: chain[%d]: par_hash MUST be present on a derived token (§3.2 Table 1)", i)
 		}
 		// 4n, 4o.
 		childDom, err := project(childTok)
 		if err != nil {
-			return rep, fmt.Errorf("aat: chain[%d]: %w", i, err)
+			return rep, core.AtStep(tokenStep(childClaimStep, err), fmt.Errorf("aat: chain[%d]: %w", i, err))
 		}
 		// 4c-4p.
 		if err := core.CheckLink(parentDom, childDom, now, v.Limits); err != nil {
@@ -190,7 +190,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 		// which the signature and I1 together do not do when a holder key holds
 		// several compatible parents.
 		if want := ParentHash(parentTok); childTok.Claims.ParentHash != want {
-			return rep, core.Deny("§7 step 4q, I5",
+			return rep, core.DenyAt("4q", "§7 step 4q, I5",
 				"aat: chain[%d] par_hash %q does not match SHA-256 of the parent signing input %q",
 				i, childTok.Claims.ParentHash, want)
 		}
@@ -207,13 +207,13 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 	// Step 5.
 	leafTok, leafDom := parentTok, parentDom
 	if len(chain) != leafDom.Depth+1 {
-		return rep, core.Deny("§7 step 5", "aat: chain has %d tokens, leaf del_depth is %d",
+		return rep, core.DenyAt("5", "§7 step 5", "aat: chain has %d tokens, leaf del_depth is %d",
 			len(chain), leafDom.Depth)
 	}
 
 	// Step 6a.
 	if leafDom.Caps == nil {
-		return rep, core.Deny("§7 step 6a",
+		return rep, core.DenyAt("6a", "§7 step 6a",
 			"aat: leaf carries no %q entry; §3.3 requires exactly one in a leaf token",
 			core.CapabilityType)
 	}
@@ -234,20 +234,21 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 // with the algorithm/key consistency check applied per candidate key.
 func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 	if len(v.TrustAnchors) == 0 {
-		return nil, core.Deny("§7 step 3b", "aat: no trust anchors configured")
+		return nil, core.DenyAt("3b", "§7 step 3b", "aat: no trust anchors configured")
 	}
 	var last error
+	lastHalf := ""
 	anchored := false
 	for _, anchor := range v.TrustAnchors {
-		if err := verifySignature(compact, TokenType, anchor); err == nil {
+		if half, err := verifySignature(compact, TokenType, anchor); err == nil {
 			anchored = true
 			break
 		} else {
-			last = err
+			last, lastHalf = err, half
 		}
 	}
 	if !anchored {
-		return nil, core.Deny("§7 steps 3a-3b, I1",
+		return nil, core.DenyAt("3"+lastHalf, "§7 steps 3a-3b, I1",
 			"aat: root verifies under no trust anchor: %w", last)
 	}
 	// 3b, second sentence: "After signature verification succeeds, parse the
@@ -257,13 +258,15 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 	// with.
 	tok, err := Parse(compact)
 	if err != nil {
-		return nil, core.Deny("§7 step 3b", "aat: root: %w", err)
+		return nil, core.DenyAt(tokenStep(rootClaimStep, err), "§7 step 3b", "aat: root: %w", err)
 	}
 	return tok, nil
 }
 
 // verifySignature enforces §7's ordering for one token: algorithm and type,
-// then signature. Parsing the claims is the caller's next step and a different
+// then signature. On failure it also returns which half of the draft-02 step
+// failed: "a" for the protected header (alg, key type, typ, crit), "b" for
+// the signature itself. Parsing the claims is the caller's next step and a different
 // clause — 3b's second sentence for the root, 4b1-4b5 for a link — so the two
 // failures never share one citation.
 //
@@ -272,27 +275,67 @@ func (v *Verifier) verifyRoot(compact string) (*Token, error) {
 // defers — the payload comes back as bytes, and nothing reads a claim out of it
 // until Parse runs, which is after ed25519.Verify has succeeded over exactly
 // those bytes.
-func verifySignature(compact, typ string, key *JWK) error {
+func verifySignature(compact, typ string, key *JWK) (string, error) {
 	msg, err := jws.Parse(compact)
 	if err != nil {
-		return err
+		if seg := (*jws.SegmentError)(nil); errors.As(err, &seg) && seg.Part == "signature" {
+			return "b", err
+		}
+		return "a", err
 	}
 	// Before the signature check, not after: §7 requires denial on an
 	// alg/key-type mismatch regardless of whether the bytes would verify under
 	// an alternate interpretation.
 	if err := key.checkAlgorithm(msg.Header.Alg); err != nil {
-		return err
+		return "a", err
 	}
 	// The typ half of draft-02 steps 3a, 4a and 7a, also before the
 	// signature. Compared exactly: the draft names one value per role.
 	if msg.Header.Typ != typ {
-		return fmt.Errorf("aat: typ is %q, want %q (draft-02 §3.5)", msg.Header.Typ, typ)
+		return "a", fmt.Errorf("aat: typ is %q, want %q (draft-02 §3.5)", msg.Header.Typ, typ)
 	}
 	pub, err := key.PublicKey()
 	if err != nil {
-		return err
+		return "b", err
 	}
-	return msg.Verify(pub)
+	if err := msg.Verify(pub); err != nil {
+		return "b", err
+	}
+	return "", nil
+}
+
+// rootClaimStep and childClaimStep turn what one token was refused for (a
+// claimError's name) into the draft-02 step of the token's position. The ""
+// entry is the payload as a whole, and the fallback for any other name.
+var rootClaimStep = map[string]string{
+	"": "3b", "iat": "3b", "exp": "3b", "del_depth": "3c", "par_hash": "3d",
+	expAfterIat: "3g", "del_max_depth": "3i", "jti": "3j", "iss": "3k", "cnf": "3l",
+	"authorization_details": "3m", aatEntry: "3m", constraintValues: "3n",
+}
+
+var childClaimStep = map[string]string{
+	"": "4b", "jti": "4b1", "cnf": "4b2", "authorization_details": "4b3",
+	"del_depth": "4b4", "del_max_depth": "4b4", "iss": "4b5", "par_hash": "4b5",
+	"iat": "4b5", "exp": "4b5", expAfterIat: "4l", aatEntry: "4n", constraintValues: "4o",
+}
+
+// popClaimStep is the same for the PoP JWT: its claims are 7c's, apart from the
+// payload as a whole (7b, where its claims are parsed) and aat_aud (7d).
+var popClaimStep = map[string]string{"": "7b", "aat_aud": "7d", "*": "7c"}
+
+func tokenStep(table map[string]string, err error) string {
+	var ce *claimError
+	name := ""
+	if errors.As(err, &ce) {
+		name = ce.claim
+	}
+	if step, ok := table[name]; ok {
+		return step
+	}
+	if step, ok := table["*"]; ok {
+		return step
+	}
+	return table[""]
 }
 
 // project maps a verified token onto the domain. The thumbprint URI is computed
@@ -306,11 +349,14 @@ func project(t *Token) (*core.Token, error) { return projectClaims(t.Claims) }
 func projectClaims(t Claims) (*core.Token, error) {
 	uri, err := t.Confirmation.JWK.ThumbprintURI()
 	if err != nil {
-		return nil, core.Deny("§7 steps 3l, 4b2", "aat: cnf.jwk: %w", err)
+		return nil, claimErr("cnf", core.Deny("§7 steps 3l, 4b2", "aat: cnf.jwk: %w", err))
 	}
 	caps, err := core.ParseCapabilities(t.AuthorizationDetails)
 	if err != nil {
-		return nil, err
+		if core.IsConstraintError(err) {
+			return nil, claimErr(constraintValues, err)
+		}
+		return nil, claimErr(aatEntry, err)
 	}
 	return &core.Token{
 		JTI:          t.JTI,
@@ -327,23 +373,26 @@ func projectClaims(t Claims) (*core.Token, error) {
 // verifyPoP is §7 step 7 and the §5.3 rejection list (I6).
 func (v *Verifier) verifyPoP(compact string, leaf *Token, tool string, args map[string]any, now int64) error {
 	// 7a, 7b.
-	pop, err := verifyThenParsePoP(compact, leaf.Claims.Confirmation.JWK)
+	if half, err := verifySignature(compact, PoPType, leaf.Claims.Confirmation.JWK); err != nil {
+		return core.DenyAt("7"+half, "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
+	}
+	pop, err := ParsePoP(compact)
 	if err != nil {
-		return core.Deny("§7 steps 7a-7b, I6", "aat: PoP: %w", err)
+		return core.DenyAt(tokenStep(popClaimStep, err), "§7 steps 7a-7b, I6", "aat: PoP: %w", err)
 	}
 	// 7c. leaf.Claims.JTI comes from a verified token, not from step 2c.
 	if pop.Claims.TokenID != leaf.Claims.JTI {
-		return core.Deny("§7 step 7c", "aat: PoP aat_id %q is not the leaf jti %q",
+		return core.DenyAt("7c", "§7 step 7c", "aat: PoP aat_id %q is not the leaf jti %q",
 			pop.Claims.TokenID, leaf.Claims.JTI)
 	}
 	// 7d. Audience binding is deployment policy; when required it is a MUST.
 	if v.Audience != "" && pop.Claims.Audience != v.Audience {
-		return core.Deny("§7 step 7d", "aat: PoP aat_aud %q does not identify this enforcement point %q",
+		return core.DenyAt("7d", "§7 step 7d", "aat: PoP aat_aud %q does not identify this enforcement point %q",
 			pop.Claims.Audience, v.Audience)
 	}
 	// 7e. Exact string comparison, per §3.3.1: no normalization of any kind.
 	if pop.Claims.Tool != tool {
-		return core.Deny("§7 step 7e, §3.3.1", "aat: PoP aat_tool %q is not the invoked tool %q",
+		return core.DenyAt("7e", "§7 step 7e, §3.3.1", "aat: PoP aat_tool %q is not the invoked tool %q",
 			pop.Claims.Tool, tool)
 	}
 	// 7f.
@@ -356,18 +405,11 @@ func (v *Verifier) verifyPoP(compact string, leaf *Token, tool string, args map[
 			v.PoPSkew)
 	}
 	if delta := pop.Claims.IssuedAt - now; delta > v.PoPSkew || delta < -v.PoPSkew {
-		return core.Deny("§7 step 7g, §5.3",
+		return core.DenyAt("7g", "§7 step 7g, §5.3",
 			"aat: PoP iat %d is %ds from now %d, outside the ±%ds tolerance",
 			pop.Claims.IssuedAt, delta, now, v.PoPSkew)
 	}
 	return nil
-}
-
-func verifyThenParsePoP(compact string, key *JWK) (*PoP, error) {
-	if err := verifySignature(compact, PoPType, key); err != nil {
-		return nil, err
-	}
-	return ParsePoP(compact)
 }
 
 // sameCanonicalArgs is §7 step 7f: pop_jwt.hta and the invocation args must
@@ -382,15 +424,15 @@ func verifyThenParsePoP(compact string, key *JWK) (*PoP, error) {
 func sameCanonicalArgs(pop *PoP, args map[string]any) error {
 	var payload map[string]json.RawMessage
 	if err := json.Unmarshal(pop.Payload(), &payload); err != nil {
-		return core.Deny("§7 step 7f", "aat: PoP payload: %w", err)
+		return core.DenyAt("7f", "§7 step 7f", "aat: PoP payload: %w", err)
 	}
 	hta, ok := payload["hta"]
 	if !ok {
-		return core.Deny("§5.2 Table 4", "aat: PoP has no hta member")
+		return core.DenyAt("7c", "§5.2 Table 4", "aat: PoP has no hta member")
 	}
 	htaCanonical, err := jcs.Canonicalize(hta)
 	if err != nil {
-		return core.Deny("§7 step 7f", "aat: canonicalize PoP hta: %w", err)
+		return core.DenyAt("7f", "§7 step 7f", "aat: canonicalize PoP hta: %w", err)
 	}
 
 	if args == nil {
@@ -398,15 +440,15 @@ func sameCanonicalArgs(pop *PoP, args map[string]any) error {
 	}
 	raw, err := json.Marshal(args)
 	if err != nil {
-		return core.Deny("§7 step 7f", "aat: marshal invocation args: %w", err)
+		return core.DenyAt("7f", "§7 step 7f", "aat: marshal invocation args: %w", err)
 	}
 	argsCanonical, err := jcs.Canonicalize(raw)
 	if err != nil {
-		return core.Deny("§7 step 7f", "aat: canonicalize invocation args: %w", err)
+		return core.DenyAt("7f", "§7 step 7f", "aat: canonicalize invocation args: %w", err)
 	}
 
 	if !bytes.Equal(htaCanonical, argsCanonical) {
-		return core.Deny("§7 step 7f", "aat: PoP hta does not match the invocation arguments: "+
+		return core.DenyAt("7f", "§7 step 7f", "aat: PoP hta does not match the invocation arguments: "+
 			"hta canonicalizes to %s, args to %s", htaCanonical, argsCanonical)
 	}
 	return nil

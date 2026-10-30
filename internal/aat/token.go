@@ -86,6 +86,38 @@ var requiredClaims = []string{
 	"authorization_details",
 }
 
+// claimError names what in one token a refusal was about: a claim, "" for the
+// payload as a whole, or one of the names below. Parse holds a single token and
+// cannot know its position; the chain verifier turns the name into the
+// draft-02 step of that position (root 3x, derived 4x, PoP 7x).
+type claimError struct {
+	claim string
+	err   error
+}
+
+func (e *claimError) Error() string { return e.err.Error() }
+func (e *claimError) Unwrap() error { return e.err }
+
+func claimErr(claim string, err error) error { return &claimError{claim: claim, err: err} }
+
+// Names that are not claims: the relation between exp and iat, a constraint
+// value inside authorization_details, and the attenuating_agent_token entry
+// around the constraints.
+const (
+	expAfterIat      = "exp>iat"
+	constraintValues = "constraint values"
+	aatEntry         = "aat entry"
+)
+
+// fieldOf names the top-level member an exactjson decode failed on, or "".
+func fieldOf(err error) string {
+	var fe *exactjson.FieldError
+	if errors.As(err, &fe) {
+		return fe.Field
+	}
+	return ""
+}
+
 // Token is a parsed AAT. A Token from Parse is UNVERIFIED until Verify returns
 // nil; its claims are structurally valid but cryptographically unattested.
 type Token struct {
@@ -166,12 +198,12 @@ func Mint(c Claims, key ed25519.PrivateKey) (*Token, error) {
 // before signature verification, so this path runs on attacker-controlled bytes.
 func Parse(compact string) (*Token, error) {
 	if err := checkSize("token", len(compact)); err != nil {
-		return nil, err
+		return nil, claimErr("", err)
 	}
 
 	msg, err := jws.Parse(compact)
 	if err != nil {
-		return nil, err
+		return nil, claimErr("", err)
 	}
 
 	// Duplicate claim names would let us read del_depth:0 where an
@@ -179,7 +211,7 @@ func Parse(compact string) (*Token, error) {
 	// signature, two different tokens. Canonicalizing rejects that (and invalid
 	// UTF-8); the output is discarded.
 	if _, err := jcs.Canonicalize(msg.Payload); err != nil {
-		return nil, fmt.Errorf("aat: invalid payload: %w", err)
+		return nil, claimErr("", fmt.Errorf("aat: invalid payload: %w", err))
 	}
 
 	// NOTES.md #7, at the receiving end. A number literal whose RFC 8785
@@ -208,31 +240,31 @@ func Parse(compact string) (*Token, error) {
 	// This is a deliberate divergence from -01, which permits these tokens.
 	// See docs/adr/0002.
 	if err := jcs.CheckNumbers(msg.Payload); err != nil {
-		return nil, core.Deny("§3.4, RFC 8785 §3.2.2.3", "aat: %w", err)
+		return nil, claimErr(constraintValues, core.Deny("§3.4, RFC 8785 §3.2.2.3", "aat: %w", err))
 	}
 
 	var present map[string]json.RawMessage
 	if err := json.Unmarshal(msg.Payload, &present); err != nil {
-		return nil, fmt.Errorf("aat: payload is not a JSON object: %w", err)
+		return nil, claimErr("", fmt.Errorf("aat: payload is not a JSON object: %w", err))
 	}
 	for _, name := range requiredClaims {
 		if _, ok := present[name]; !ok {
-			return nil, fmt.Errorf("aat: required claim %q is absent (§3.2 Table 1)", name)
+			return nil, claimErr(name, fmt.Errorf("aat: required claim %q is absent (§3.2 Table 1)", name))
 		}
 	}
 
 	if err := checkNoPrivateKeyMaterial(present["cnf"]); err != nil {
-		return nil, err
+		return nil, claimErr("cnf", err)
 	}
 
 	var c Claims
 	if err := exactjson.Unmarshal(msg.Payload, &c); err != nil {
-		return nil, fmt.Errorf("aat: decode claims: %w", err)
+		return nil, claimErr(fieldOf(err), fmt.Errorf("aat: decode claims: %w", err))
 	}
 	// A present-but-empty par_hash is not an absent par_hash; validate sees
 	// only the decoded string, so the distinction is drawn here.
 	if _, ok := present["par_hash"]; ok && c.ParentHash == "" {
-		return nil, errors.New("aat: par_hash is present but empty")
+		return nil, claimErr("par_hash", errors.New("aat: par_hash is present but empty"))
 	}
 	if err := c.validate(); err != nil {
 		return nil, err
@@ -295,33 +327,34 @@ func ParentHash(parent *Token) string {
 // checked here and cannot be: they need the chain. See the comment below.
 func (c Claims) validate() error {
 	if c.JTI == "" {
-		return errors.New("aat: jti is empty")
+		return claimErr("jti", errors.New("aat: jti is empty"))
 	}
 	if err := checkUUIDCase("jti", c.JTI); err != nil {
-		return err
+		return claimErr("jti", err)
 	}
 	if c.Issuer == "" {
-		return errors.New("aat: iss is empty")
+		return claimErr("iss", errors.New("aat: iss is empty"))
 	}
 	if c.IssuedAt <= 0 {
-		return fmt.Errorf("aat: iat is %d, want a positive NumericDate", c.IssuedAt)
+		return claimErr("iat", fmt.Errorf("aat: iat is %d, want a positive NumericDate", c.IssuedAt))
 	}
 	if c.Expires <= c.IssuedAt {
-		return fmt.Errorf("aat: exp (%d) must be greater than iat (%d) (§3.2 Table 1)",
-			c.Expires, c.IssuedAt)
+		return claimErr(expAfterIat, fmt.Errorf("aat: exp (%d) must be greater than iat (%d) (§3.2 Table 1)",
+			c.Expires, c.IssuedAt))
 	}
 	if err := c.Confirmation.JWK.check(); err != nil {
-		return err
+		return claimErr("cnf", err)
 	}
 	if c.DelegationDepth < 0 {
-		return fmt.Errorf("aat: del_depth is %d, want non-negative", c.DelegationDepth)
+		return claimErr("del_depth", fmt.Errorf("aat: del_depth is %d, want non-negative", c.DelegationDepth))
 	}
 	if c.MaxDelegationDepth < 0 {
-		return fmt.Errorf("aat: del_max_depth is %d, want non-negative (§3.2 Table 1)",
-			c.MaxDelegationDepth)
+		return claimErr("del_max_depth", fmt.Errorf("aat: del_max_depth is %d, want non-negative (§3.2 Table 1)",
+			c.MaxDelegationDepth))
 	}
 	if c.AuthorizationDetails == nil {
-		return errors.New("aat: authorization_details is absent or null (§3.2 Table 1)")
+		return claimErr("authorization_details",
+			errors.New("aat: authorization_details is absent or null (§3.2 Table 1)"))
 	}
 
 	// Deliberately NOT checked here: whether par_hash is present, and whether
@@ -339,11 +372,11 @@ func (c Claims) validate() error {
 	if c.ParentHash != "" {
 		raw, err := b64.DecodeString(c.ParentHash)
 		if err != nil {
-			return fmt.Errorf("aat: par_hash is not base64url-nopad: %w", err)
+			return claimErr("par_hash", fmt.Errorf("aat: par_hash is not base64url-nopad: %w", err))
 		}
 		if len(raw) != sha256.Size {
-			return fmt.Errorf("aat: par_hash decodes to %d bytes, want %d",
-				len(raw), sha256.Size)
+			return claimErr("par_hash", fmt.Errorf("aat: par_hash decodes to %d bytes, want %d",
+				len(raw), sha256.Size))
 		}
 	}
 	// Table 1's "a derived token's iss MUST be a JWK Thumbprint URI over its

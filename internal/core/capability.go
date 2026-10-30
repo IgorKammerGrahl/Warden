@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -105,12 +106,24 @@ func parseConstraintMap(raw json.RawMessage) (ConstraintMap, error) {
 	for _, arg := range slices.Sorted(maps.Keys(obj)) {
 		c, err := ParseConstraint(obj[arg])
 		if err != nil {
-			return nil, fmt.Errorf("argument %q: %w", arg, err)
+			return nil, constraintError{fmt.Errorf("argument %q: %w", arg, err)}
 		}
 		cm[arg] = c
 	}
 	return cm, nil
 }
+
+// constraintError is a failure inside one constraint tree: draft-02 step 3n
+// for the root and 4o for a derived token, where a failure in the entry around
+// it is 3m or 4n. Which of each pair applies is the token's position, which
+// only the chain verifier knows; it asks IsConstraintError.
+type constraintError struct{ err error }
+
+func (e constraintError) Error() string { return e.err.Error() }
+func (e constraintError) Unwrap() error { return e.err }
+
+// IsConstraintError reports whether err arose inside a constraint tree.
+func IsConstraintError(err error) bool { return errors.As(err, new(constraintError)) }
 
 // tools is the nil-safe accessor §7 step 4n's definitions require: "the entry
 // if present, or an empty capability entry with an empty tools map if absent".
@@ -134,7 +147,7 @@ func CheckI4(child, parent *Capabilities) error {
 		childMap := childTools[tool]
 		parentMap, ok := parentTools[tool]
 		if !ok {
-			return Deny("§7 step 4p1, I4",
+			return DenyAt("4p1", "§7 step 4p1, I4",
 				"core: child authorizes tool %q that the parent does not", tool)
 		}
 
@@ -148,14 +161,14 @@ func CheckI4(child, parent *Capabilities) error {
 		// unrestricted one.
 		if len(parentMap) > 0 {
 			if len(childMap) != len(parentMap) {
-				return Deny("§7 step 4p2, I4",
+				return DenyAt("4p2", "§7 step 4p2, I4",
 					"core: tool %q: child constraint map has %d argument keys, parent has %d; "+
 						"a non-empty parent map requires exactly the same key set",
 					tool, len(childMap), len(parentMap))
 			}
 			for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
 				if _, ok := childMap[arg]; !ok {
-					return Deny("§7 step 4p2, I4",
+					return DenyAt("4p2", "§7 step 4p2, I4",
 						"core: tool %q: child constraint map drops the parent's argument key %q",
 						tool, arg)
 				}
@@ -166,7 +179,7 @@ func CheckI4(child, parent *Capabilities) error {
 		// too; when p2 applied the key sets are equal and every lookup hits.
 		for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
 			if !Subsumes(childMap[arg], parentMap[arg]) {
-				return Deny("§4.5, §7 step 4p4, I4",
+				return DenyAt("4p4", "§4.5, §7 step 4p4, I4",
 					"core: tool %q argument %q: child constraint does not subsume the parent's",
 					tool, arg)
 			}
@@ -186,14 +199,14 @@ func CheckI4(child, parent *Capabilities) error {
 func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 	cm, ok := c.tools()[tool]
 	if !ok {
-		return Deny("§7 step 6b", "core: tool %q is not authorized", tool)
+		return DenyAt("6b", "§7 step 6b", "core: tool %q is not authorized", tool)
 	}
 	if len(cm) == 0 {
 		return nil // §3.3: an empty constraint map is open-world.
 	}
 	for _, name := range slices.Sorted(maps.Keys(args)) {
 		if _, ok := cm[name]; !ok {
-			return Deny("§7 step 6b, §3.3 closed-world",
+			return DenyAt("6b", "§7 step 6b, §3.3 closed-world",
 				"core: tool %q: argument %q is not named in the constraint map",
 				tool, name)
 		}
@@ -202,7 +215,7 @@ func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 		constraint := cm[name]
 		v, ok := args[name]
 		if !ok {
-			return Deny("§7 step 6b, §3.3 closed-world",
+			return DenyAt("6b", "§7 step 6b, §3.3 closed-world",
 				"core: tool %q: constrained argument %q is absent from the invocation",
 				tool, name)
 		}
@@ -212,7 +225,7 @@ func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 			// safe in a way interpolating a tool name would not be:
 			// ParseConstraint rejects any type outside Table 2, so this is a
 			// validated enum, not attacker-chosen text.
-			return Deny("§3.4 "+constraint.Type,
+			return DenyAt("6b", "§3.4 "+constraint.Type,
 				"core: tool %q: argument %q does not satisfy its constraint", tool, name)
 		}
 	}

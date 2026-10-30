@@ -23,10 +23,22 @@ type Denial struct {
 	// audit trace records it: "§7 step 4p2, I4", "§3.4 exact", "§3.5.2".
 	Ref string
 
+	// Step is the draft-02 §8 step whose condition failed, such as "4b4",
+	// set the same way: by the code that knows it, never parsed from text.
+	// Empty where no step applies (configuration, the transport binding), and
+	// where the token's position decides it, which the chain verifier then
+	// supplies with AtStep.
+	Step string
+
 	err error
 }
 
-func (d *Denial) Error() string { return d.err.Error() + " (" + d.Ref + ")" }
+func (d *Denial) Error() string {
+	if d.Ref == "" {
+		return d.err.Error()
+	}
+	return d.err.Error() + " (" + d.Ref + ")"
+}
 
 func (d *Denial) Unwrap() error { return d.err }
 
@@ -34,6 +46,21 @@ func (d *Denial) Unwrap() error { return d.err }
 // and writing it in both places is how the two drift apart.
 func Deny(ref, format string, a ...any) error {
 	return &Denial{Ref: ref, err: fmt.Errorf(format, a...)}
+}
+
+// DenyAt is Deny for a check that knows its draft-02 step.
+func DenyAt(step, ref, format string, a ...any) error {
+	return &Denial{Ref: ref, Step: step, err: fmt.Errorf(format, a...)}
+}
+
+// AtStep attributes err to step, for a caller that knows the position a
+// failure arose at when the check that raised it could not. A step named
+// deeper in err's chain still wins, by StepOf's innermost rule.
+func AtStep(step string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &Denial{Step: step, err: err}
 }
 
 // RefOf returns the citation of the innermost Denial in err's chain, or "" if
@@ -50,9 +77,21 @@ func RefOf(err error) string {
 	// chain: As would keep finding the outermost Denial and the walk would
 	// never reach the finer one underneath it.
 	for e := err; e != nil; e = errors.Unwrap(e) {
-		if d, ok := e.(*Denial); ok {
+		if d, ok := e.(*Denial); ok && d.Ref != "" {
 			ref = d.Ref
 		}
 	}
 	return ref
+}
+
+// StepOf returns the draft-02 step of the innermost Denial in err's chain that
+// names one, or "". Innermost for the reason RefOf gives.
+func StepOf(err error) string {
+	step := ""
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if d, ok := e.(*Denial); ok && d.Step != "" {
+			step = d.Step
+		}
+	}
+	return step
 }

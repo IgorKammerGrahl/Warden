@@ -200,6 +200,9 @@ func TestBindDeniesDuplicateArguments(t *testing.T) {
 			if last := d.trace[len(d.trace)-1]; !strings.Contains(last.Detail, "duplicate") {
 				t.Errorf("denied for %q, want the duplicate member", last.Detail)
 			}
+			if d.Step() != "6b" {
+				t.Errorf("Step() = %q, want 6b", d.Step())
+			}
 		})
 	}
 }

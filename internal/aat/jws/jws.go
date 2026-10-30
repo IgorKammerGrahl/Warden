@@ -109,7 +109,7 @@ func Parse(compact string) (*Message, error) {
 	// payload is not a token we ever mint.
 	for i, name := range []string{"header", "payload", "signature"} {
 		if parts[i] == "" {
-			return nil, fmt.Errorf("jws: empty %s", name)
+			return nil, &SegmentError{Part: name, Err: fmt.Errorf("jws: empty %s", name)}
 		}
 	}
 
@@ -163,13 +163,25 @@ func Parse(compact string) (*Message, error) {
 func decodePart(name, s string) ([]byte, error) {
 	raw, err := b64.DecodeString(s)
 	if err != nil {
-		return nil, fmt.Errorf("jws: decode %s: %w", name, err)
+		return nil, &SegmentError{Part: name, Err: fmt.Errorf("jws: decode %s: %w", name, err)}
 	}
 	if b64.EncodeToString(raw) != s {
-		return nil, fmt.Errorf("jws: %s is not canonical base64url", name)
+		return nil, &SegmentError{Part: name, Err: fmt.Errorf("jws: %s is not canonical base64url", name)}
 	}
 	return raw, nil
 }
+
+// SegmentError is a compact-serialization segment that is empty or not
+// canonical base64url. Part is "header", "payload" or "signature", so that a
+// verifier can tell a defective signature from a defective header without
+// reading the message.
+type SegmentError struct {
+	Part string
+	Err  error
+}
+
+func (e *SegmentError) Error() string { return e.Err.Error() }
+func (e *SegmentError) Unwrap() error { return e.Err }
 
 // Verify checks the signature over the signing input. It re-checks the
 // algorithm because a Message can be constructed without going through Parse.

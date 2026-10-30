@@ -419,16 +419,16 @@ func TestDenyWrongTyp(t *testing.T) {
 	}
 	const popSlot = -1
 	for _, tc := range []struct {
-		name      string
-		hop       int
-		typ, want string
+		name            string
+		hop             int
+		typ, want, step string
 	}{
-		{"root without typ", 0, "", "steps 3a-3b"},
-		{"root typed as a PoP", 0, PoPType, "steps 3a-3b"},
-		{"leaf without typ", 2, "", "steps 4a-4b"},
-		{"leaf typed as a plain JWT", 2, "JWT", "steps 4a-4b"},
-		{"PoP without typ", popSlot, "", "steps 7a-7b"},
-		{"an AAT in the PoP slot", popSlot, TokenType, "steps 7a-7b"},
+		{"root without typ", 0, "", "steps 3a-3b", "3a"},
+		{"root typed as a PoP", 0, PoPType, "steps 3a-3b", "3a"},
+		{"leaf without typ", 2, "", "steps 4a-4b", "4a"},
+		{"leaf typed as a plain JWT", 2, "JWT", "steps 4a-4b", "4a"},
+		{"PoP without typ", popSlot, "", "steps 7a-7b", "7a"},
+		{"an AAT in the PoP slot", popSlot, TokenType, "steps 7a-7b", "7a"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			chain := f.mint(t)
@@ -441,6 +441,52 @@ func TestDenyWrongTyp(t *testing.T) {
 			err := f.verifier().Verify(chain, "read_file", goodArgs, pop)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "typ") {
 				t.Errorf("Verify error = %v, want a typ denial citing %q", err, tc.want)
+			}
+			if step := core.StepOf(err); step != tc.step {
+				t.Errorf("step = %q, want %q", step, tc.step)
+			}
+		})
+	}
+}
+
+// TestDenialsNameTheDraft02Step: each denial carries the draft-02 §8 step it
+// failed at as data. Position-dependent cases (a bad constraint at the root
+// and in a derived token) prove the chain verifier, not the shared check,
+// chose the step.
+func TestDenialsNameTheDraft02Step(t *testing.T) {
+	strangerPriv, strangerPub := keypair(t)
+	bogus := `{"type":"attenuating_agent_token","tools":{"read_file":{"path":{"constraint_type":"bogus"}}}}`
+	for _, tc := range []struct {
+		name   string
+		mutate func(f *chainFixture)
+		tool   string
+		popFor string
+		want   string
+	}{
+		{"root del_depth not 0", func(f *chainFixture) {
+			f.hops[0].claims.DelegationDepth, f.hops[0].forge = 1, true
+		}, "read_file", "read_file", "3c"},
+		{"constraint the root cannot parse", func(f *chainFixture) {
+			f.hops[0].claims.AuthorizationDetails, f.hops[0].forge = details(bogus), true
+		}, "read_file", "read_file", "3n"},
+		{"child signed by a stranger", func(f *chainFixture) { f.hops[2].signer = strangerPriv },
+			"read_file", "read_file", "4b"},
+		{"child iss names a stranger", func(f *chainFixture) {
+			f.hops[2].claims.Issuer = thumbURI(t, strangerPub)
+		}, "read_file", "read_file", "4c"},
+		{"constraint a derived token cannot parse", func(f *chainFixture) {
+			f.hops[1].claims.AuthorizationDetails, f.hops[1].forge = details(bogus), true
+		}, "read_file", "read_file", "4o"},
+		{"tool the leaf does not authorize", func(*chainFixture) {}, "delete_file", "delete_file", "6b"},
+		{"PoP for another tool", func(*chainFixture) {}, "read_file", "list_dir", "7e"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChainFixture(t)
+			tc.mutate(f)
+			chain := f.mint(t)
+			err := f.verifier().Verify(chain, tc.tool, goodArgs, f.pop(t, chain, tc.popFor, goodArgs))
+			if got := core.StepOf(err); err == nil || got != tc.want {
+				t.Errorf("Verify error = %v, step %q; want step %q", err, got, tc.want)
 			}
 		})
 	}

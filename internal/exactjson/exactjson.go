@@ -35,6 +35,16 @@ func Unmarshal(data []byte, v any) error {
 	return decode(data, rv.Elem())
 }
 
+// FieldError is a member that failed to decode. Field is its exact name; in a
+// chain of them the outermost names the top-level member.
+type FieldError struct {
+	Field string
+	Err   error
+}
+
+func (e *FieldError) Error() string { return e.Field + ": " + e.Err.Error() }
+func (e *FieldError) Unwrap() error { return e.Err }
+
 func decode(data []byte, v reflect.Value) error {
 	t := v.Type()
 	switch {
@@ -57,7 +67,7 @@ func decode(data []byte, v reflect.Value) error {
 				continue
 			}
 			if err := decode(raw, v.Field(i)); err != nil {
-				return fmt.Errorf("%s: %w", name, err)
+				return &FieldError{Field: name, Err: err}
 			}
 		}
 		return nil

@@ -61,6 +61,10 @@ type decision struct {
 	// failed without learning constraint values it was never shown. The
 	// detail lives in the audit record.
 	stage, ref string
+	// failedStep is the draft-02 §8 step the denial failed at, "" where none
+	// applies. Not on the wire; it is for callers that compare against the
+	// draft's vectors.
+	failedStep string
 
 	chain audit.Chain
 	pop   audit.PoP
@@ -73,13 +77,25 @@ func (d *decision) step(stage, ref, outcome, detail string) {
 // deny records the failing step and stops. The ref recorded is the finest
 // citation the error carries; the stage's own ref is the floor, so a trace
 // entry is never uncited even if a check somewhere forgot to name its clause.
+// Allowed, Ref, Step and Detail expose a decision to callers outside the
+// package, such as the vector runner in interop/vectors.
+func (d *decision) Allowed() bool { return d.allow }
+func (d *decision) Ref() string   { return d.ref }
+func (d *decision) Step() string  { return d.failedStep }
+func (d *decision) Detail() string {
+	if len(d.trace) == 0 {
+		return ""
+	}
+	return d.trace[len(d.trace)-1].Detail
+}
+
 func (d *decision) deny(stage, stageRef string, err error) *decision {
 	ref := core.RefOf(err)
 	if ref == "" {
 		ref = stageRef
 	}
 	d.step(stage, ref, "deny", err.Error())
-	d.stage, d.ref = stage, ref
+	d.stage, d.ref, d.failedStep = stage, ref, core.StepOf(err)
 	return d
 }
 
@@ -230,7 +246,7 @@ func (d *decision) bind(rawArgs json.RawMessage, meta map[string]json.RawMessage
 	}
 	d.chain.Tokens = len(b.chain)
 	if len(b.chain) == 0 {
-		return b, core.Deny(ref, "proxy: %q is an empty array", MetaChain)
+		return b, core.DenyAt("1", ref, "proxy: %q is an empty array", MetaChain)
 	}
 	for i, tok := range b.chain {
 		if tok == "" {
@@ -289,10 +305,10 @@ func (d *decision) bind(rawArgs json.RawMessage, meta map[string]json.RawMessage
 		// already refuses it at the frame (duplicateMember); this covers every
 		// other caller of Decide.
 		if err := jcs.CheckDuplicates(rawArgs); err != nil {
-			return b, core.Deny("§7 step 6b, draft-02 §8 step 6b", "proxy: params.arguments: %w", err)
+			return b, core.DenyAt("6b", "§7 step 6b, draft-02 §8 step 6b", "proxy: params.arguments: %w", err)
 		}
 		if err := jcs.CheckNumbers(rawArgs); err != nil {
-			return b, core.Deny("§7 step 7f", "proxy: params.arguments: %w", err)
+			return b, core.DenyAt("6b", "§7 step 7f", "proxy: params.arguments: %w", err)
 		}
 		if err := json.Unmarshal(rawArgs, &b.args); err != nil {
 			return b, core.Deny(ref, "proxy: params.arguments is not a JSON object: %w", err)
