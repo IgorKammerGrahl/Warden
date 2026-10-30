@@ -540,7 +540,6 @@ func (j *JWK) ThumbprintURI() (string, error)
 
 func Mint(c Claims, key ed25519.PrivateKey) (*Token, error)
 func Parse(compact string) (*Token, error)
-func (t *Token) Verify(key *JWK) error
 func (t *Token) Compact() string
 func (t *Token) Payload() []byte
 func (t *Token) SigningInput() []byte
@@ -548,7 +547,6 @@ func ParentHash(parent *Token) string
 
 func SignPoP(c PoPClaims, key ed25519.PrivateKey) (string, error)
 func ParsePoP(compact string) (*PoP, error)
-func (p *PoP) Verify(key *JWK) error
 func (p *PoP) Compact() string
 func (p *PoP) Payload() []byte
 func (p *PoP) SigningInput() []byte

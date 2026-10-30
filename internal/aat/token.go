@@ -241,7 +241,7 @@ func Parse(compact string) (*Token, error) {
 	return &Token{Claims: c, msg: msg, compact: compact}, nil
 }
 
-// Verify checks this token's signature against key. Single token only: it does
+// verify checks this token's signature against key. Single token only: it does
 // not walk a chain, does not check I1-I5, and does not evaluate constraints.
 // The caller selects key — a trust anchor for a root token, the parent's
 // cnf.jwk for a derived one — and that selection is chain verification's job.
@@ -249,7 +249,7 @@ func Parse(compact string) (*Token, error) {
 // key is a JWK rather than a raw public key so that the §7 algorithm/key
 // consistency check is possible at all: an ed25519.PublicKey cannot express the
 // mismatch the check exists to catch.
-func (t *Token) Verify(key *JWK) error {
+func (t *Token) verify(key *JWK) error {
 	if err := key.checkAlgorithm(t.msg.Header.Alg); err != nil {
 		return err
 	}
