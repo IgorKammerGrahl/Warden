@@ -22,9 +22,9 @@ var b64 = base64.RawURLEncoding
 
 // Case is one invocation presented to a live wardend, plus what we expect.
 //
-// A Case is a wire message and a claim about it. It carries no reference to
-// the builder that produced it, so the two corpora are indistinguishable to
-// everything downstream of construction.
+// A Case is a wire message and a claim about it. A corpus case carries no
+// reference to the builder that produced it, so the two corpora are
+// indistinguishable to everything downstream of construction.
 type Case struct {
 	Name   string `json:"name"`
 	Corpus string `json:"corpus"` // "benign" | "adversarial"
@@ -66,6 +66,11 @@ type Case struct {
 	// Notify sends the call as a JSON-RPC notification: no id, so no response
 	// can be correlated. See the notification-bypass case.
 	Notify bool `json:"notify"`
+
+	// Fresh, set only on the latency cases, builds a new binding for each
+	// invocation: they send one presentation n times, and step 7i refuses a
+	// PoP the second time. Signing happens here, outside the measured span.
+	Fresh func() json.RawMessage `json:"-"`
 
 	// BuildErr is set when construction failed. For a benign case that is a
 	// finding in itself — warden's own §6 minting refused a delegation the

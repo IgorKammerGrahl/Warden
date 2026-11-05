@@ -109,7 +109,8 @@ func latencyCases(w *world) []Case {
 		out = append(out, Case{
 			Name: fmt.Sprintf("latency-depth-%d", depth), Corpus: "latency",
 			Tool: "echo", Depth: depth, Args: json.RawMessage(goodArgs),
-			Meta: c.bind("echo", json.RawMessage(goodArgs)),
+			Meta:  c.bind("echo", json.RawMessage(goodArgs)),
+			Fresh: func() json.RawMessage { return c.bind("echo", json.RawMessage(goodArgs)) },
 		})
 	}
 	return out

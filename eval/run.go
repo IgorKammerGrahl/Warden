@@ -322,6 +322,9 @@ func measure(bin, dir, config string, n int, cases []Case, flags ...string) ([]L
 	}
 	for _, k := range cases {
 		for i := 0; i < n; i++ {
+			if k.Fresh != nil {
+				k.Meta = k.Fresh()
+			}
 			if _, err := w.invoke(k); err != nil {
 				w.close()
 				return nil, err

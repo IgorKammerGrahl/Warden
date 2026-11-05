@@ -660,6 +660,34 @@ func TestRequireNonceE2E(t *testing.T) {
 	}
 }
 
+// TestReplayE2E: wardend tracks PoP jti values for every tool (step 7i), so
+// the same bytes sent twice are served once and refused the second time.
+func TestReplayE2E(t *testing.T) {
+	f := aattest.NewLive(t, 3)
+	p := enforcingServer(t, f)
+	converse(t, p.c)
+
+	msg := boundCall(t, f, 30, aattest.Echo, aattest.EchoAllowed)
+	if got := p.c.call(t, msg); !strings.Contains(got, "echo: hello") {
+		t.Fatalf("first use was not served: %s", got)
+	}
+	got := p.c.call(t, msg)
+	var resp struct {
+		Error *struct {
+			Code int               `json:"code"`
+			Data map[string]string `json:"data"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(got), &resp); err != nil {
+		t.Fatalf("the client did not receive valid JSON-RPC: %v (%s)", err, got)
+	}
+	if resp.Error == nil || resp.Error.Code != proxy.ErrCodeDenied || !strings.Contains(resp.Error.Data["ref"], "step 7i") {
+		t.Fatalf("replay answered %s, want -32001 citing step 7i", got)
+	}
+	p.closeIn()
+	p.wait(t)
+}
+
 // TestEnforcingRefusesUnboundCalls: a tools/call with no _meta at all is denied
 // fail-closed. There is no unauthenticated path through an enforcing wardend.
 func TestEnforcingRefusesUnboundCalls(t *testing.T) {

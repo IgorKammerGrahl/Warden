@@ -214,6 +214,7 @@ func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, 
 			RequirePoPAudience:   requirePoP,
 			RequireChainAudience: requireChain,
 		},
+		Replay: &proxy.JTICache{},
 	}
 	if requireNonce {
 		e.Nonces = &proxy.Nonces{}

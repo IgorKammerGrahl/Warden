@@ -389,7 +389,8 @@ func adversarialCases(w *world) []Case {
 	}, fw, goodArgs))
 
 	// Replay inside the skew window. The same bytes twice, seconds apart.
-	// warden does §7 step 7g and nothing else, so the second one is permitted.
+	// Step 7g alone lets the second one through; the jti cache of step 7i
+	// refuses it.
 	rp := base()
 	rpMeta := rp.bind("echo", json.RawMessage(goodArgs))
 	add(attack(Case{Name: "pop-replay-first-use", Class: "T5", Invariant: "I6",
@@ -397,10 +398,9 @@ func adversarialCases(w *world) []Case {
 		Note: "the legitimate use, presented so the replay below is the same bytes",
 	}, rp, goodArgs))
 	add(attack(Case{Name: "pop-replay-within-skew", Class: "T5", Invariant: "I6",
-		Tool: "echo", Expect: "permit", Meta: rpMeta, Profile: "warden",
-		Note: "KNOWN NON-BLOCK (NOTES #9): §8.5's replay MUST is conditioned on an " +
-			"irreversibility classification the protocol never carries, so warden implements " +
-			"step 7g only. The replay window is about twice the skew, 60s by default.",
+		Tool: "echo", Meta: rpMeta, Profile: "warden", WantRef: "draft-02 §8 step 7i, §7.3",
+		Note: "draft-02 §7.3 requires jti tracking for tools with side effects; warden tracks " +
+			"every tool, in memory, per instance, so the same proof is accepted once",
 	}, rp, goodArgs))
 
 	// -------------------------------------------- prefix presentation, #6

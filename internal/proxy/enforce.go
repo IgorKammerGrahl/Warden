@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/igorkg/warden/internal/aat"
 	"github.com/igorkg/warden/internal/aat/jcs"
@@ -48,6 +49,10 @@ const (
 // it and into a caller that could get it wrong.
 type Enforcer struct {
 	Verifier *aat.Verifier
+
+	// Replay, when set, is step 7i: a PoP whose jti was already accepted is
+	// refused, for every tool. wardend always sets it.
+	Replay *JTICache
 
 	// Nonces, when set, is where the nonce in a step 7h denial comes from.
 	// It goes with Verifier.AcceptNonce set to Nonces.Accepts.
@@ -173,16 +178,18 @@ func (e *Enforcer) Decide(tool string, rawArgs json.RawMessage, meta map[string]
 			rep.SameScope))
 	}
 
-	// The PoP's own identifiers, for the record. A bare payload decode rather
-	// than a second ParsePoP: verification just parsed, canonicalized and
-	// checked the signature over these bytes, so re-doing that work to read
-	// two strings out of it would be paying twice for an answer already
-	// established.
+	// The PoP's own identifiers, for the record and for step 7i. A bare
+	// payload decode rather than a second ParsePoP: verification just parsed,
+	// canonicalized and checked the signature over these bytes, so re-doing
+	// that work to read them would be paying twice for an answer already
+	// established. The decode matches names exactly, as ParsePoP's does.
 	var popProbe struct {
 		JTI      string `json:"jti"`
+		IssuedAt int64  `json:"iat"`
 		Audience string `json:"aat_aud"`
 	}
-	if err := decodePayload(b.pop, &popProbe); err == nil {
+	popErr := decodePayload(b.pop, &popProbe)
+	if popErr == nil {
 		d.pop.JTI, d.pop.Aud = popProbe.JTI, popProbe.Audience
 	}
 
@@ -206,6 +213,27 @@ func (e *Enforcer) Decide(tool string, rawArgs json.RawMessage, meta map[string]
 	// have permitted.
 
 	d.step("extensions", "ARCHITECTURE §2.4", "pass", "no disabled extension member present in the chain")
+
+	// Step 7i, last of all: draft-02 §8 records a jti only after every other
+	// authorization check has passed, and the stage-5 gate above is one, which
+	// is why this is here and not in Verify.
+	if e.Replay != nil {
+		const ref = "draft-02 §8 step 7i, §7.3"
+		if popErr != nil {
+			return d.deny("replay", ref, core.DenyAt("7i", ref,
+				"proxy: cannot read the verified PoP's jti and iat: %v", popErr))
+		}
+		now := time.Now().Unix()
+		if e.Verifier.Now != nil {
+			now = e.Verifier.Now()
+		}
+		if !e.Replay.CheckAndRecord(popProbe.JTI, popProbe.IssuedAt, now, e.Verifier.PoPSkew) {
+			return d.deny("replay", ref, core.DenyAt("7i", ref,
+				"proxy: PoP jti %q was already accepted from a PoP whose iat is still in the tolerance window",
+				popProbe.JTI))
+		}
+		d.step("replay", ref, "pass", "PoP jti recorded")
+	}
 
 	// No forward step here. This function decides; the caller forwards, and it
 	// appends the step that says whether the forward actually happened.

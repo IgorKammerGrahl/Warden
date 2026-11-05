@@ -112,7 +112,7 @@ func run(path, out string, verbose bool) error {
 			if len(v.ReplayState) > 0 && string(v.ReplayState) != "null" {
 				var compact bytes.Buffer
 				_ = json.Compact(&compact, v.ReplayState)
-				fmt.Printf("         replay_state: %s (not checked: warden tracks no PoP jti yet)\n", compact.String())
+				fmt.Printf("         replay_state: %s\n", compact.String())
 			}
 			if o.Verdict == "DENY" {
 				fmt.Printf("         ref %q: %s\n", o.Ref, o.Detail)
@@ -171,24 +171,32 @@ type outcome struct {
 func evaluate(s suite) []outcome {
 	outcomes := make([]outcome, 0, len(s.Vectors))
 	for _, v := range s.Vectors {
-		r, mapping := decide(s, v)
+		r, mapping, replayDiff := decide(s, v)
 		want := expectedStep(v)
-		verdictOK := r.Verdict == v.Expected.Verdict
+		// A vector with a replay_state expects that transition too, so a
+		// cache that ends elsewhere disagrees with it as a wrong verdict does.
+		verdictOK := r.Verdict == v.Expected.Verdict && replayDiff == ""
+		line := fmt.Sprintf("%-8s expected %-6s %-4s got %-6s %-4s", v.ID,
+			v.Expected.Verdict, want, r.Verdict, r.Step)
+		if replayDiff != "" {
+			line += " " + replayDiff
+		}
 		outcomes = append(outcomes, outcome{
 			result:    r,
 			id:        v.ID,
 			verdictOK: verdictOK,
 			stepOK:    verdictOK && (r.Verdict == "PERMIT" || r.Step == want),
-			line: fmt.Sprintf("%-8s expected %-6s %-4s got %-6s %-4s", v.ID,
-				v.Expected.Verdict, want, r.Verdict, r.Step),
-			mapping: mapping,
+			line:      line,
+			mapping:   mapping,
 		})
 	}
 	return outcomes
 }
 
 // decide runs one vector and describes how its policy was mapped onto warden.
-func decide(s suite, v vector) (result, string) {
+// decide runs one vector. The third result is "" or how the jti cache after
+// the decision differs from the vector's replay_state.after.
+func decide(s suite, v vector) (result, string, string) {
 	p := s.Params
 	aat.MaxTokenSize, aat.MaxStackSize = p.MaxTokenSize, p.MaxChainSize
 	if n, ok := v.Params["max_token_size"]; ok {
@@ -211,6 +219,7 @@ func decide(s suite, v vector) (result, string) {
 		Audience: p.Audience,
 		Now:      func() int64 { return now },
 	}
+	e := &proxy.Enforcer{Verifier: ver}
 
 	var mapping []string
 	for _, key := range slices.Sorted(maps.Keys(v.Policy)) {
@@ -235,6 +244,11 @@ func decide(s suite, v vector) (result, string) {
 			}
 			ver.AcceptNonce = func(n string) bool { return n == issued }
 			mapping = append(mapping, fmt.Sprintf("nonce=%q -> Verifier.AcceptNonce accepts only it", issued))
+		case "track_pop_jti":
+			if string(v.Policy[key]) == "true" {
+				e.Replay = &proxy.JTICache{}
+				mapping = append(mapping, "track_pop_jti -> Enforcer.Replay, seeded from replay_state.before")
+			}
 		default:
 			mapping = append(mapping, fmt.Sprintf("%s=%s -> not mapped (no counterpart yet)", key, v.Policy[key]))
 		}
@@ -254,12 +268,27 @@ func decide(s suite, v vector) (result, string) {
 	spec, _ := json.Marshal(proxy.SpecVersion)
 	meta := map[string]json.RawMessage{proxy.MetaChain: chain, proxy.MetaPoP: pop, proxy.MetaSpec: spec}
 
-	d := (&proxy.Enforcer{Verifier: ver}).Decide(v.Tool, json.RawMessage(v.ArgsJSON), meta)
-	aat.MaxTokenSize, aat.MaxStackSize = aat.DefaultMaxTokenSize, aat.DefaultMaxStackSize
-	if d.Allowed() {
-		return result{Verdict: "PERMIT"}, strings.Join(mapping, "; ")
+	var replay struct{ Before, After []string }
+	_ = json.Unmarshal(v.ReplayState, &replay) // null or absent leaves both nil
+	if e.Replay != nil {
+		for _, jti := range replay.Before {
+			e.Replay.CheckAndRecord(jti, now, now, ver.PoPSkew)
+		}
 	}
-	return result{Verdict: "DENY", Step: d.Step(), Ref: d.Ref(), Detail: d.Detail()}, strings.Join(mapping, "; ")
+
+	d := e.Decide(v.Tool, json.RawMessage(v.ArgsJSON), meta)
+	aat.MaxTokenSize, aat.MaxStackSize = aat.DefaultMaxTokenSize, aat.DefaultMaxStackSize
+
+	var replayDiff string
+	if e.Replay != nil && v.ReplayState != nil && string(v.ReplayState) != "null" {
+		if got, want := e.Replay.JTIs(), slices.Sorted(slices.Values(replay.After)); !slices.Equal(got, want) {
+			replayDiff = fmt.Sprintf("replay_state.after %q, want %q", got, want)
+		}
+	}
+	if d.Allowed() {
+		return result{Verdict: "PERMIT"}, strings.Join(mapping, "; "), replayDiff
+	}
+	return result{Verdict: "DENY", Step: d.Step(), Ref: d.Ref(), Detail: d.Detail()}, strings.Join(mapping, "; "), replayDiff
 }
 
 func expectedStep(v vector) string {

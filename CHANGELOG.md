@@ -74,6 +74,20 @@
   At startup wardend logs the policy in effect, for example
   `audience policy: identifier="https://tools.example.com" require_pop_aud=true require_chain_aud=false`.
 
+- **A PoP is accepted once.** wardend now tracks the `jti` of every PoP it
+  accepts, for every tool, until that PoP's `iat` leaves the tolerance window
+  (draft-02 §7.3, step 7i). The same PoP presented again is refused with
+  -32001 at step 7i, so a client that retries a call, for example after a
+  timeout, must sign a new PoP. The `jti` is recorded only when the call is
+  authorized.
+
+  The cache is in memory and belongs to one wardend process. It is
+  conformant only on a single instance; in a replicated deployment with
+  side-effecting tools, it violates the MUST of §7.3. With -require-nonce, a
+  proof is accepted only by the instance that issued its nonce, which prevents
+  cross-instance replay in practice. The conformance statement above for
+  replicated deployments still applies.
+
 ### Added
 
 - **`-require-nonce`** (draft-02 §9.5, step 7h), off by default. Every PoP

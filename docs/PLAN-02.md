@@ -14,9 +14,9 @@ to the state, the order, a decision or an open item.
 | Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | the nonce commit (Phase 3 step 6, 7h); the next commit records its hash |
-| Baseline | by verdict **217 PASS / 12 FAIL**; by verdict and step **198 PASS**, 12 verdict FAIL, 19 step-only FAIL |
-| Next | Phase 3 step 6, the rest: the PoP `jti` cache (7i), then warden's clients and the eval case (see "Next" below). Model and effort for step 6 are confirmed (strong, high) |
+| Last code commit | the `jti` cache commit (Phase 3 step 6, 7i); the next commit records its hash |
+| Baseline | by verdict **218 PASS / 11 FAIL**; by verdict and step **199 PASS**, 11 verdict FAIL, 19 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
+| Next | Phase 3 step 6, last commit: warden's clients retry on -32003, and the eval's two-instance nonce case (see "Next" below). Model and effort for step 6 are confirmed (strong, high) |
 
 To check the state:
 
@@ -27,10 +27,11 @@ go run ./eval -n 5 -out <tmpdir> # 84/84 ok
 ```
 
 The eval's reference is `eval/results/results.json`, which predates the
-branch. Compared case by case on expect, decision, ok, stage and ref, the one
-expected difference is `jcs-ambiguous-constraint-literal`, which now expects
-and gets deny because of the admissibility commits. `eval/results` is
-regenerated in Phase 5.
+branch. Compared case by case on expect, decision, ok, stage and ref, the
+expected differences are `jcs-ambiguous-constraint-literal`, which now expects
+and gets deny because of the admissibility commits, and
+`pop-replay-within-skew`, which now expects and gets deny at step 7i.
+`eval/results` is regenerated in Phase 5.
 
 ## Rules
 
@@ -53,11 +54,11 @@ regenerated in Phase 5.
 
 ## Next: Phase 3 step 6, nonce and `jti`
 
-Vectors: J.6.5 and J.6.7 (7h, agree since the nonce commit), J.20.10 (7i). J.20.9 and J.20.11 already agree on the verdict; their `replay_state` must be checked too.
+Vectors: J.6.5 and J.6.7 (7h) and J.20.10 (7i) agree; J.20.9 and J.20.11 agree with their `replay_state` checked.
 
-Three commits, each with the Rules' checks: the nonce (7h, done), the `jti` cache (7i), then warden's clients and the eval case. The decisions are under "Decisions already taken".
+Three commits, each with the Rules' checks: the nonce (7h, done), the `jti` cache (7i, done), then warden's clients and the eval case. The decisions are under "Decisions already taken".
 
-Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it (done), maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after`.
+Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it (done), maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after` (done).
 
 ## Phase 3: commit order
 
@@ -70,7 +71,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 3. Done (`08f7365`). PoP: `aat_hash`, `aat_aud`, admissible `hta`, no JCS requirement, 7a-7b ahead of 6, and the case-variant test from the checklist.
 4. Done (`05ae18a`). Constraint well-formedness at 3n/4o.
 5. Done (`be3835d`). Chain `aud` (6c).
-6. (11) Step 7h nonce (done, the nonce commit) and step 7i `jti` check-and-record; see "Next" above. Vectors: J.6.5, J.6.7 (agree), J.20.10.
+6. (11) Step 7h nonce (done, `f5cba18`) and step 7i `jti` check-and-record (done, the `jti` cache commit); the clients and the eval case remain, see "Next" above. Vectors: J.6.5, J.6.7, J.20.10 (agree).
 
 **False DENYs**
 
@@ -103,7 +104,8 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 ## Phase 5
 
-- Update the README for -02.
+- Update the README for -02, including the `jti` cache's documentation text (as in the CHANGELOG).
+- `eval/METHOD.md`, Documented non-blocks: `pop-replay-within-skew` (7i) and `jcs-ambiguous-constraint-literal` are no longer non-blocks.
 - One "Draft-02" entry in the CHANGELOG for the changes a client sees: JWS alg `Ed25519`, explicit `typ` per role, `aat_hash` required in the PoP (alongside the entries already under Breaking changes).
 - Regenerate `eval/results` and `interop/results`.
 - Deliver the final `compare_results.py` output, `FINDINGS-02.md` and a summary of the changes.
@@ -136,10 +138,11 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `08f7365` | Phase 3 step 3: `aat_hash` required and checked at 7c; a present `aat_aud` must identify the enforcement point, with `-require-pop-audience` as a separate policy (CHANGELOG, Breaking changes); admissible numbers in `hta`; no JCS requirement on the PoP; 7a-7b ahead of step 6. J.6.4 and J.20.7 agree; J.20.14 and J.20.17 now agree on the step too |
 | `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
 | `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
-| `feat/draft-02` | the nonce commit | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
+| `feat/draft-02` | `f5cba18` | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
+| `feat/draft-02` | the `jti` cache commit | Phase 3 step 6, second commit: step 7i. `proxy.JTICache`, checked and recorded atomically as the last step of `Enforcer.Decide`, after the extension gate; wardend always on, for every tool (CHANGELOG, Breaking changes, with the decided text); the runner maps `track_pop_jti` and checks `replay_state`. The eval case `pop-replay-within-skew` now expects deny at 7i, and its latency cases sign a new PoP per call. J.20.10 agrees; J.20.9 and J.20.11 end at their `replay_state.after` |
 
 ## Phase 2 notes
 
 - `interop/vectors` runs every vector through `proxy.Enforcer.Decide`, refuses any suite but the pinned one, writes `compare_results.py` input and prints both summaries; `-v` adds each vector's policy-to-Verifier mapping, `replay_state` and outcome.
 - Against the regex attribution used before the structured step, 226 of 229 vectors carried the same step. Three were relabelled on purpose and still disagree with their vectors: J.14.b became 3b (an empty signature segment, refused before the alg check, where the vector expects 3a), and J.20.14 and J.20.17 became 7b (the -01 PoP JCS check; since step 3 they agree, at 7c and 7f).
-- Hand-checked when the runner was built, one vector per policy type: `require_pop_aud` J.6.1 (DENY 7d, agrees), `nonce` J.6.5 (mapped since step 6, DENY 7h, agrees), `require_chain_aud` J.6.10 (mapped since step 5, agrees), `track_pop_jti` J.20.9 (not mapped yet; agrees on the verdict), `params` override J.23.2 (DENY 2a, agrees).
+- Hand-checked when the runner was built, one vector per policy type: `require_pop_aud` J.6.1 (DENY 7d, agrees), `nonce` J.6.5 (mapped since step 6, DENY 7h, agrees), `require_chain_aud` J.6.10 (mapped since step 5, agrees), `track_pop_jti` J.20.9 (mapped since step 6, PERMIT with `replay_state` checked, agrees), `params` override J.23.2 (DENY 2a, agrees).
