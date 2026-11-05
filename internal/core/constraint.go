@@ -107,6 +107,11 @@ type Constraint struct {
 	Allowed  []any // subset
 
 	Clauses []Constraint // all, any
+
+	// Optional marks a top-level constraint-map entry whose argument may be
+	// omitted (draft-02 §3.3). It is not part of the constraint: Check and
+	// Subsumes ignore it, and §4.5's key rules say how it attenuates.
+	Optional bool
 }
 
 // ParseConstraint decodes one §3.4 constraint object.
@@ -123,10 +128,16 @@ type Constraint struct {
 // rejects duplicate members. A caller feeding this raw bytes from somewhere
 // else must run that gate itself — core does not import the wire layer.
 func ParseConstraint(raw []byte) (*Constraint, error) {
-	return parseConstraint(raw, MaxConstraintDepth)
+	return parseConstraint(raw, MaxConstraintDepth, false)
 }
 
-func parseConstraint(raw []byte, depth int) (*Constraint, error) {
+// parseEntry is ParseConstraint for a top-level constraint-map entry, the one
+// place draft-02 §3.4 lets the member optional appear, as a boolean.
+func parseEntry(raw []byte) (*Constraint, error) {
+	return parseConstraint(raw, MaxConstraintDepth, true)
+}
+
+func parseConstraint(raw []byte, depth int, top bool) (*Constraint, error) {
 	if depth <= 0 {
 		return nil, Deny("§3.4 MAX_CONSTRAINT_DEPTH", "constraint: tree deeper than MAX_CONSTRAINT_DEPTH (%d)", MaxConstraintDepth)
 	}
@@ -156,7 +167,7 @@ func parseConstraint(raw []byte, depth int) (*Constraint, error) {
 		return nil, Deny("§3.5.2", "constraint: unrecognized constraint_type %q", typ)
 	}
 	for _, name := range slices.Sorted(maps.Keys(obj)) { // key order: the same member is named every run
-		if name == "constraint_type" || slices.Contains(allowed, name) {
+		if name == "constraint_type" || slices.Contains(allowed, name) || (top && name == "optional") {
 			continue
 		}
 		return nil, Deny("§3.4", "constraint %s: unrecognized member %q", typ, name)
@@ -168,6 +179,17 @@ func parseConstraint(raw []byte, depth int) (*Constraint, error) {
 	}
 
 	c := Constraint{Type: typ}
+	if rawOpt, ok := obj["optional"]; ok { // only reachable when top
+		var v any
+		if err := json.Unmarshal(rawOpt, &v); err != nil {
+			return nil, Deny("§3.4", "constraint %s: optional: %w", typ, err)
+		}
+		b, isBool := v.(bool)
+		if !isBool {
+			return nil, Deny("§3.4", "constraint %s: optional is %s, want a boolean", typ, rawOpt)
+		}
+		c.Optional = b
+	}
 	var err error
 	switch typ {
 	case TypeExact:
@@ -320,7 +342,7 @@ func decodeClauses(raw []byte, depth int) ([]Constraint, error) {
 	}
 	clauses := make([]Constraint, 0, len(rawClauses))
 	for i, rc := range rawClauses {
-		child, err := parseConstraint(rc, depth-1)
+		child, err := parseConstraint(rc, depth-1, false)
 		if err != nil {
 			return nil, fmt.Errorf("constraints[%d]: %w", i, err)
 		}

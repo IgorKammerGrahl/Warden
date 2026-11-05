@@ -51,7 +51,7 @@
     "verdict": "DENY",
     "step": "4p2",
     "ref": "§7 step 4p2, I4",
-    "detail": "aat: chain[1]: core: tool \"search_index\": child constraint map has 1 argument keys, parent has 2; a non-empty parent map requires exactly the same key set (§7 step 4p2, I4)"
+    "detail": "aat: chain[1]: core: tool \"search_index\": child constraint map drops the parent's required argument \"limit\" (§7 step 4p2, I4)"
   },
   "J.11.d": {
     "verdict": "DENY",
@@ -271,9 +271,9 @@
   },
   "J.19.15": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child constraint map admits unnamed arguments (\"*\") and the parent's does not (§7 step 4p2, I4)"
   },
   "J.19.2": {
     "verdict": "DENY",
@@ -555,58 +555,46 @@
     "detail": "aat: root: aat: decode claims: del_depth: json: cannot unmarshal bool into Go value of type int (§7 step 3b)"
   },
   "J.22.1": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.10": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.11": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child constraint map drops the parent's required argument \"path\" (§7 step 4p2, I4)"
   },
   "J.22.12": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§3.4 exact",
+    "detail": "core: tool \"read_text_file\": argument \"encoding\" does not satisfy its constraint (§3.4 exact)"
   },
   "J.22.13": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.14": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child constraint map admits unnamed arguments (\"*\") and the parent's does not (§7 step 4p2, I4)"
   },
   "J.22.15": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child names argument \"encoding\", which the parent neither names nor admits under \"*\" (§7 step 4p2, I4)"
   },
   "J.22.16": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p2",
+    "ref": "§7 step 4p2, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child drops the parent's optional argument \"head\" and keeps \"*\", which readmits it with any value (§7 step 4p2, I4)"
   },
   "J.22.17": {
-    "verdict": "DENY",
-    "step": "6b",
-    "ref": "§7 step 6b, §3.3 closed-world",
-    "detail": "core: tool \"read_text_file\": argument \"head\" is not named in the constraint map (§7 step 6b, §3.3 closed-world)"
+    "verdict": "PERMIT"
   },
   "J.22.18": {
     "verdict": "DENY",
@@ -616,33 +604,24 @@
   },
   "J.22.19": {
     "verdict": "DENY",
-    "step": "6b",
-    "ref": "§7 step 6b, §3.3 closed-world",
-    "detail": "core: tool \"read_text_file\": constrained argument \"*\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
+    "step": "3n",
+    "ref": "§3.3",
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"*\": the \"*\" entry is range, and must be a wildcard (§3.3)"
   },
   "J.22.2": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.20": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.21": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.22": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": argument \"encoding\" is not named in the constraint map, which has no \"*\" (§7 step 6b, §3.3 closed-world)"
   },
   "J.22.23": {
     "verdict": "DENY",
@@ -652,45 +631,39 @@
   },
   "J.22.3": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§3.4 range",
+    "detail": "core: tool \"read_text_file\": argument \"head\" does not satisfy its constraint (§3.4 range)"
   },
   "J.22.4": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.5": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": required argument \"path\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
   },
   "J.22.6": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": argument \"encoding\" is not named in the constraint map, which has no \"*\" (§7 step 6b, §3.3 closed-world)"
   },
   "J.22.7": {
-    "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "verdict": "PERMIT"
   },
   "J.22.8": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "4p3",
+    "ref": "§7 step 4p3, I4",
+    "detail": "aat: chain[1]: core: tool \"read_text_file\": child marks argument \"path\" optional, and the parent requires it (§7 step 4p3, I4)"
   },
   "J.22.9": {
     "verdict": "DENY",
-    "step": "3n",
-    "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"head\": constraint range: unrecognized member \"optional\" (§3.4)"
+    "step": "6b",
+    "ref": "§7 step 6b, §3.3 closed-world",
+    "detail": "core: tool \"read_text_file\": argument \"head\" is not named in the constraint map, which has no \"*\" (§7 step 6b, §3.3 closed-world)"
   },
   "J.23.1": {
     "verdict": "DENY",
@@ -1164,7 +1137,7 @@
     "verdict": "DENY",
     "step": "3n",
     "ref": "§3.4",
-    "detail": "aat: root: core: tool \"read_text_file\": argument \"path\": constraint exact: unrecognized member \"optional\" (§3.4)"
+    "detail": "aat: root: core: tool \"read_text_file\": argument \"path\": constraint exact: optional is \"false\", want a boolean (§3.4)"
   },
   "J.8.24": {
     "verdict": "DENY",
@@ -1215,13 +1188,13 @@
     "verdict": "DENY",
     "step": "6b",
     "ref": "§7 step 6b, §3.3 closed-world",
-    "detail": "core: tool \"read_file\": argument \"mode\" is not named in the constraint map (§7 step 6b, §3.3 closed-world)"
+    "detail": "core: tool \"read_file\": argument \"mode\" is not named in the constraint map, which has no \"*\" (§7 step 6b, §3.3 closed-world)"
   },
   "J.9.2": {
     "verdict": "DENY",
     "step": "6b",
     "ref": "§7 step 6b, §3.3 closed-world",
-    "detail": "core: tool \"read_file\": constrained argument \"path\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
+    "detail": "core: tool \"read_file\": required argument \"path\" is absent from the invocation (§7 step 6b, §3.3 closed-world)"
   },
   "J.9.3": {
     "verdict": "DENY",

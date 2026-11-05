@@ -15,14 +15,27 @@ import (
 const CapabilityType = "attenuating_agent_token"
 
 // ConstraintMap is one tool's argument constraint set: argument name to
-// constraint.
+// constraint, closed-world (draft-02 §3.3). An argument the map does not name
+// is refused unless the map carries the reserved key Unnamed, and a named
+// argument is required unless its constraint is Optional.
 //
-// Empty and nil mean the same thing and both are legal: §3.3 says a tool entry
-// with an empty constraint map is authorized without argument restrictions
-// (open-world). Non-empty switches that tool to closed-world, where the key set
-// *is* the required invocation shape — unnamed arguments are forbidden and
-// named ones are mandatory.
+// Empty and nil mean the same thing and both are legal: an empty map is
+// {"*": wildcard}, and normalized says so where a rule needs it.
 type ConstraintMap map[string]*Constraint
+
+// Unnamed is the reserved constraint-map key "*": the constraint for every
+// argument the map does not name. It names no argument; a tool argument
+// literally called "*" is unnamed (draft-02 §3.3).
+const Unnamed = "*"
+
+// normalized returns cm with the empty map written out as {"*": wildcard},
+// the form draft-02 steps 4p2 and 6b are stated over.
+func (cm ConstraintMap) normalized() ConstraintMap {
+	if len(cm) == 0 {
+		return ConstraintMap{Unnamed: {Type: TypeWildcard}}
+	}
+	return cm
+}
 
 // Capabilities is the tools map of the single §3.3 attenuating_agent_token
 // entry: what a token authorizes, with the wire encoding gone.
@@ -104,7 +117,17 @@ func parseConstraintMap(raw json.RawMessage) (ConstraintMap, error) {
 	}
 	cm := make(ConstraintMap, len(obj))
 	for _, arg := range slices.Sorted(maps.Keys(obj)) {
-		c, err := ParseConstraint(obj[arg])
+		var c *Constraint
+		var err error
+		if arg == Unnamed {
+			// A wildcard with no optional member (draft-02 §3.4): parsed as a
+			// nested constraint, so optional is an unrecognized member here.
+			if c, err = ParseConstraint(obj[arg]); err == nil && c.Type != TypeWildcard {
+				err = Deny("§3.3", "the \"*\" entry is %s, and must be a wildcard", c.Type)
+			}
+		} else {
+			c, err = parseEntry(obj[arg])
+		}
 		if err != nil {
 			return nil, constraintError{fmt.Errorf("argument %q: %w", arg, err)}
 		}
@@ -134,9 +157,9 @@ func (c *Capabilities) tools() map[string]ConstraintMap {
 	return c.Tools
 }
 
-// CheckI4 is capability monotonicity, §4.5 / §7 step 4p: tools(child) is a
-// subset of tools(parent), and every shared constraint is at least as
-// restrictive as the parent's.
+// CheckI4 is capability monotonicity, §4.5 / draft-02 step 4p: tools(child)
+// is a subset of tools(parent), the key rules hold over both normalized maps,
+// and every child constraint is at least as restrictive as the parent's.
 //
 // Either side may be nil (§7 step 4n): a nil child authorizes nothing and
 // trivially passes, a nil parent authorizes nothing so any non-empty child
@@ -144,41 +167,62 @@ func (c *Capabilities) tools() map[string]ConstraintMap {
 func CheckI4(child, parent *Capabilities) error {
 	parentTools, childTools := parent.tools(), child.tools()
 	for _, tool := range slices.Sorted(maps.Keys(childTools)) {
-		childMap := childTools[tool]
+		childMap := childTools[tool].normalized()
 		parentMap, ok := parentTools[tool]
 		if !ok {
 			return DenyAt("4p1", "§7 step 4p1, I4",
 				"core: child authorizes tool %q that the parent does not", tool)
 		}
+		parentMap = parentMap.normalized()
+		_, parentStar := parentMap[Unnamed]
+		_, childStar := childMap[Unnamed]
 
-		// p2 and p3 are two different rules, not one subset check. p2 (parent
-		// map non-empty) demands an EXACT key set: under closed-world semantics
-		// an added key forbids an invocation shape the parent required, and a
-		// dropped key permits one the parent forbade. Either way the child's
-		// invocation set is disjoint from the parent's, not a subset. p3 (parent
-		// map empty) is the open-to-closed-world transition, where the child may
-		// carry ANY key set because every closed-world set is a subset of the
-		// unrestricted one.
-		if len(parentMap) > 0 {
-			if len(childMap) != len(parentMap) {
+		// p2, the key rules. A key the child adds is one the parent forbade
+		// unless the parent's "*" already admitted it; a key the child drops
+		// becomes forbidden, which narrows only if the parent let it be
+		// omitted, and only if no child "*" readmits it with any value.
+		if childStar && !parentStar {
+			return DenyAt("4p2", "§7 step 4p2, I4",
+				"core: tool %q: child constraint map admits unnamed arguments (\"*\") and the parent's does not", tool)
+		}
+		for _, arg := range slices.Sorted(maps.Keys(childMap)) {
+			if _, named := parentMap[arg]; !named && !parentStar {
 				return DenyAt("4p2", "§7 step 4p2, I4",
-					"core: tool %q: child constraint map has %d argument keys, parent has %d; "+
-						"a non-empty parent map requires exactly the same key set",
-					tool, len(childMap), len(parentMap))
+					"core: tool %q: child names argument %q, which the parent neither names nor admits under \"*\"",
+					tool, arg)
 			}
-			for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
-				if _, ok := childMap[arg]; !ok {
-					return DenyAt("4p2", "§7 step 4p2, I4",
-						"core: tool %q: child constraint map drops the parent's argument key %q",
-						tool, arg)
-				}
+		}
+		for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
+			if _, kept := childMap[arg]; kept || arg == Unnamed {
+				continue
+			}
+			if !parentMap[arg].Optional {
+				return DenyAt("4p2", "§7 step 4p2, I4",
+					"core: tool %q: child constraint map drops the parent's required argument %q", tool, arg)
+			}
+			if childStar {
+				return DenyAt("4p2", "§7 step 4p2, I4",
+					"core: tool %q: child drops the parent's optional argument %q and keeps \"*\", "+
+						"which readmits it with any value", tool, arg)
 			}
 		}
 
-		// p4. When p3 applied the parent map is empty and this loop is empty
-		// too; when p2 applied the key sets are equal and every lookup hits.
-		for _, arg := range slices.Sorted(maps.Keys(parentMap)) {
-			if !Subsumes(childMap[arg], parentMap[arg]) {
+		// p3. An argument the parent requires stays required.
+		for _, arg := range slices.Sorted(maps.Keys(childMap)) {
+			if p, named := parentMap[arg]; named && arg != Unnamed && !p.Optional && childMap[arg].Optional {
+				return DenyAt("4p3", "§7 step 4p3, I4",
+					"core: tool %q: child marks argument %q optional, and the parent requires it", tool, arg)
+			}
+		}
+
+		// p4, against the parent's constraint for the key or, for a key the
+		// parent does not name, its "*", which p2 has made sure exists.
+		for _, arg := range slices.Sorted(maps.Keys(childMap)) {
+			p, named := parentMap[arg]
+			if !named {
+				p = parentMap[Unnamed]
+			}
+			if !Subsumes(childMap[arg], p) {
 				return DenyAt("4p4", "§4.5, §7 step 4p4, I4",
 					"core: tool %q argument %q: child constraint does not subsume the parent's",
 					tool, arg)
@@ -192,34 +236,28 @@ func CheckI4(child, parent *Capabilities) error {
 // tool with args?
 //
 // The closed-world rules of §3.3 are a security property, not a configuration
-// option: when the tool's constraint map is non-empty, an argument it does not
-// name is rejected and an argument it names but the invocation omits is
-// rejected. An issuer who wants an unrestricted argument writes a wildcard;
-// there is no optional-constraint mechanism.
+// option: an argument the normalized map does not name is checked against its
+// "*" constraint, or refused when there is none, and a named argument the
+// invocation omits is refused unless its constraint is optional.
 func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 	cm, ok := c.tools()[tool]
 	if !ok {
 		return DenyAt("6b", "§7 step 6b", "core: tool %q is not authorized", tool)
 	}
-	if len(cm) == 0 {
-		return nil // §3.3: an empty constraint map is open-world.
-	}
+	cm = cm.normalized()
 	for _, name := range slices.Sorted(maps.Keys(args)) {
-		if _, ok := cm[name]; !ok {
-			return DenyAt("6b", "§7 step 6b, §3.3 closed-world",
-				"core: tool %q: argument %q is not named in the constraint map",
-				tool, name)
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(cm)) {
+		// An argument literally named "*" is unnamed, and cm["*"] is the
+		// constraint for unnamed arguments, so the lookup is right for it too.
 		constraint := cm[name]
-		v, ok := args[name]
-		if !ok {
+		if constraint == nil {
+			constraint = cm[Unnamed]
+		}
+		if constraint == nil {
 			return DenyAt("6b", "§7 step 6b, §3.3 closed-world",
-				"core: tool %q: constrained argument %q is absent from the invocation",
+				"core: tool %q: argument %q is not named in the constraint map, which has no \"*\"",
 				tool, name)
 		}
-		if !constraint.Check(v) {
+		if !constraint.Check(args[name]) {
 			// The ref names the constraint type because §6 wants the audit
 			// trace to say which clause of §3.4 fired. Interpolating it is
 			// safe in a way interpolating a tool name would not be:
@@ -228,6 +266,13 @@ func (c *Capabilities) CheckInvocation(tool string, args map[string]any) error {
 			return DenyAt("6b", "§3.4 "+constraint.Type,
 				"core: tool %q: argument %q does not satisfy its constraint", tool, name)
 		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(cm)) {
+		if _, present := args[name]; present || name == Unnamed || cm[name].Optional {
+			continue
+		}
+		return DenyAt("6b", "§7 step 6b, §3.3 closed-world",
+			"core: tool %q: required argument %q is absent from the invocation", tool, name)
 	}
 	return nil
 }

@@ -23,10 +23,10 @@ import (
 //
 // It is not implied by the single-link soundness property. That one says
 // Subsumes is sound for one constraint pair; this one says the whole of step 4p
-// — the tool-subset rule, the two different key-set rules, and the per-argument
-// subsumption — composes down a chain without leaking authority. A key-set rule
-// that were merely "subset" instead of "equal" would pass the first property
-// and fail this one.
+// — the tool-subset rule, the draft-02 key rules over optional arguments and
+// "*", and the per-argument subsumption — composes down a chain without
+// leaking authority. A child that dropped an optional argument while keeping
+// "*" would pass the first property and fail this one.
 
 // toolPool and argPool are small for the same reason scalarPool is: the
 // property says nothing unless the leaf actually authorizes the drawn
@@ -37,7 +37,7 @@ var (
 )
 
 // genCapabilities draws a root capability set: a few tools, each with a
-// constraint map that is sometimes empty (open-world) and sometimes not.
+// constraint map that is sometimes empty ({"*": wildcard}) and sometimes not.
 func genCapabilities() *rapid.Generator[*Capabilities] {
 	return rapid.Custom(func(t *rapid.T) *Capabilities {
 		if rapid.IntRange(0, 9).Draw(t, "empty_caps") == 0 {
@@ -60,7 +60,11 @@ func genConstraintMap() *rapid.Generator[ConstraintMap] {
 		cm := make(ConstraintMap, len(args))
 		for _, arg := range args {
 			c := genConstraint(2).Draw(t, "c_"+arg)
+			c.Optional = rapid.IntRange(0, 2).Draw(t, "opt_"+arg) == 0
 			cm[arg] = &c
+		}
+		if len(args) > 0 && rapid.IntRange(0, 3).Draw(t, "star") == 0 {
+			cm[Unnamed] = &Constraint{Type: TypeWildcard}
 		}
 		return cm
 	})
@@ -86,14 +90,16 @@ func genDerivation(parent *Capabilities) *rapid.Generator[*Capabilities] {
 			}
 			parentMap := parent.Tools[name]
 			if len(parentMap) == 0 {
-				// The 4p3 case: the child MAY introduce any key set here. Draw
-				// one, sometimes empty, sometimes not.
+				// Normalized, {"*": wildcard}: the child MAY name any keys,
+				// keep "*" or not. Draw one, sometimes empty, sometimes not.
 				child.Tools[name] = genConstraintMap().Draw(t, "open_"+name)
 				continue
 			}
-			// The 4p2 case. Usually keep the key set exactly and attenuate each
-			// constraint; occasionally add or drop a key so the rule is being
-			// exercised rather than assumed.
+			// Usually keep each key, attenuate its constraint and keep its
+			// optional flag; often drop "*" or an optional key, which can be
+			// valid; occasionally drop a required key, make a required key
+			// optional, add a key or add "*", so the rules are exercised
+			// rather than assumed.
 			cm := ConstraintMap{}
 			args := make([]string, 0, len(parentMap))
 			for arg := range parentMap {
@@ -101,15 +107,30 @@ func genDerivation(parent *Capabilities) *rapid.Generator[*Capabilities] {
 			}
 			sort.Strings(args)
 			for _, arg := range args {
-				if rapid.IntRange(0, 19).Draw(t, "dropkey_"+name+"_"+arg) == 0 {
+				drop := 19
+				if arg == Unnamed || parentMap[arg].Optional {
+					drop = 2
+				}
+				if rapid.IntRange(0, drop).Draw(t, "dropkey_"+name+"_"+arg) == 0 {
 					continue
 				}
 				c := genAttenuation(*parentMap[arg]).Draw(t, "att_"+name+"_"+arg)
+				c.Optional = parentMap[arg].Optional
+				if rapid.IntRange(0, 9).Draw(t, "flipopt_"+name+"_"+arg) == 0 {
+					c.Optional = !c.Optional
+				}
+				if arg == Unnamed {
+					c = Constraint{Type: TypeWildcard}
+				}
 				cm[arg] = &c
 			}
-			if rapid.IntRange(0, 19).Draw(t, "addkey_"+name) == 0 {
+			if rapid.IntRange(0, 9).Draw(t, "addkey_"+name) == 0 {
 				extra := genConstraint(2).Draw(t, "extra_"+name)
+				extra.Optional = rapid.Bool().Draw(t, "extraopt_"+name)
 				cm["extra"] = &extra
+			}
+			if rapid.IntRange(0, 19).Draw(t, "addstar_"+name) == 0 {
+				cm[Unnamed] = &Constraint{Type: TypeWildcard}
 			}
 			child.Tools[name] = cm
 		}
@@ -139,20 +160,29 @@ func genInvocation(leaf *Capabilities) *rapid.Generator[invocation] {
 		}
 
 		args := map[string]any{}
-		keys := argPool
+		keys := append(append([]string{}, argPool...), "extra", Unnamed)
+		aimed := false
 		if cm, ok := leaf.Tools[tool]; ok && len(cm) > 0 &&
 			rapid.IntRange(0, 9).Draw(t, "aim_args") != 0 {
-			// Present exactly the constraint map's key set: anything else is
-			// rejected by closed-world mode before a value is ever looked at.
+			// Present the constraint map's named keys, an optional one only
+			// sometimes, and an unnamed argument only sometimes: anything
+			// else is rejected by closed-world mode before a value is ever
+			// looked at.
+			aimed = true
 			keys = keys[:0:0]
 			for arg := range cm {
-				keys = append(keys, arg)
+				if arg != Unnamed {
+					keys = append(keys, arg)
+				}
 			}
 			sort.Strings(keys)
+			if _, star := cm[Unnamed]; star && rapid.Bool().Draw(t, "unnamed") {
+				keys = append(keys, "unnamed")
+			}
 		}
 		cm := leaf.Tools[tool]
 		for _, arg := range keys {
-			if len(keys) == len(argPool) && rapid.Bool().Draw(t, "omit_"+arg) {
+			if c := cm[arg]; (!aimed || c != nil && c.Optional) && rapid.Bool().Draw(t, "omit_"+arg) {
 				continue
 			}
 			if c, ok := cm[arg]; ok {
@@ -238,7 +268,11 @@ func renderCaps(c *Capabilities) string {
 			if j > 0 {
 				b.WriteString(", ")
 			}
-			fmt.Fprintf(&b, "%s=%s", arg, render(*c.Tools[name][arg]))
+			opt := ""
+			if c.Tools[name][arg].Optional {
+				opt = "?"
+			}
+			fmt.Fprintf(&b, "%s%s=%s", arg, opt, render(*c.Tools[name][arg]))
 		}
 		b.WriteByte('}')
 	}

@@ -345,9 +345,9 @@ func TestDenyI4WidensConstraint(t *testing.T) {
 	denies(t, f, "read_file", goodArgs, "step 4p4, I4")
 }
 
-// 4p2: the parent's constraint map is non-empty, so the key set must match
-// exactly. Dropping mode would let the worker invoke read_file without the
-// argument the orchestrator required be validated.
+// 4p2: mode is required in the parent, so the child may not drop it, and the
+// parent has no "*", so the child may not add a key. Dropping mode would let
+// the worker invoke read_file without the argument the orchestrator required.
 func TestDenyI4DropsConstrainedKey(t *testing.T) {
 	f := newChainFixture(t)
 	f.hops[2].claims.AuthorizationDetails = details(caps(
@@ -364,8 +364,8 @@ func TestDenyI4AddsConstrainedKey(t *testing.T) {
 	denies(t, f, "read_file", goodArgs, "step 4p2, I4")
 }
 
-// 4p3 is the other rule, and it must NOT be collapsed into 4p2: the root's
-// list_dir map is empty, so a child MAY introduce keys there.
+// The root's list_dir map is empty, which is {"*": wildcard} (draft-02 §3.3),
+// so a child MAY name keys there: 4p2 admits them under the parent's "*".
 func TestPermitI4OpenWorldParentGainsKeys(t *testing.T) {
 	f := newChainFixture(t)
 	f.hops[1].claims.AuthorizationDetails = details(caps(

@@ -26,6 +26,28 @@ func TestDenialTextIsReproducible(t *testing.T) {
 	}
 }
 
+// TestOptionalAndUnnamedEdges covers what the draft-02 vectors do not:
+// optional must be a boolean, and null is not one; an argument literally
+// named "*" is unnamed, so only a map with "*" admits it.
+func TestOptionalAndUnnamedEdges(t *testing.T) {
+	for _, opt := range []string{`null`, `"true"`, `1`} {
+		details := []json.RawMessage{json.RawMessage(`{"type":"attenuating_agent_token","tools":` +
+			`{"t":{"a":{"constraint_type":"wildcard","optional":` + opt + `}}}}`)}
+		if _, err := ParseCapabilities(details); err == nil || !IsConstraintError(err) {
+			t.Errorf("optional %s: ParseCapabilities = %v, want a constraint error (3n/4o)", opt, err)
+		}
+	}
+	closed := &Capabilities{Tools: map[string]ConstraintMap{"t": {"a": {Type: TypeWildcard}}}}
+	starred := &Capabilities{Tools: map[string]ConstraintMap{"t": {"a": {Type: TypeWildcard}, Unnamed: {Type: TypeWildcard}}}}
+	args := map[string]any{"a": 1, Unnamed: 2}
+	if err := closed.CheckInvocation("t", args); StepOf(err) != "6b" {
+		t.Errorf("an argument named \"*\" against a map without \"*\": %v, want DENY at 6b", err)
+	}
+	if err := starred.CheckInvocation("t", args); err != nil {
+		t.Errorf("an argument named \"*\" against a map with \"*\": %v, want PERMIT", err)
+	}
+}
+
 // TestParseCapabilitiesMatchesNamesExactly: "TYPE" and "TOOLS" are unknown
 // members of an authorization_details entry. Read case-insensitively, the
 // first entry passed for an AAT entry and the second granted delete_file.

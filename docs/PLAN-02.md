@@ -14,9 +14,9 @@ to the state, the order, a decision or an open item.
 | Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | the clients commit (Phase 3 step 6, complete); the next commit records its hash |
-| Baseline | by verdict **218 PASS / 11 FAIL**; by verdict and step **199 PASS**, 11 verdict FAIL, 19 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
-| Next | Phase 3 step 7, the first false-DENY group (`optional`, the reserved `"*"`, the empty map). It waits on the model and effort for it |
+| Last code commit | the `optional` commit (Phase 3 step 7); the next commit records its hash |
+| Baseline | by verdict **227 PASS / 2 FAIL**; by verdict and step **221 PASS**, 2 verdict FAIL, 6 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
+| Next | Phase 3 step 8, `all` matching (J.15.3, J.15.4, the last two verdict FAILs). It waits on the model and effort for it |
 
 To check the state:
 
@@ -53,9 +53,9 @@ reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 - **Structured step**: every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier.
 - **Parser differentials** found in the published version were fixed on `main`, not on this branch: repeated member names refused where warden decides, and exact member-name matching (`internal/exactjson`).
 
-## Next: Phase 3 step 7
+## Next: Phase 3 step 8
 
-The first false-DENY group, item 7 below. Step 6 is complete: its decisions are under "Decisions already taken" and its three commits in "Done".
+Item 8 below: `all` lets one derived clause satisfy several parent clauses. J.15.3 and J.15.4 are the only verdict FAILs left. Steps 6 and 7 are complete; see "Done".
 
 ## Phase 3: commit order
 
@@ -72,7 +72,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 **False DENYs**
 
-7. (7) `optional`, the reserved `"*"`, and an empty map treated as `{"*": wildcard}`. This touches parsing, 6b and I4 p2-p4. At `729ebc2`, `"*"` is excluded from the omitted-key rule. Well-formedness here: `optional` is a boolean only on a top-level constraint-map entry, and a `"*"` entry is a `wildcard` with no `optional`.
+7. Done (the `optional` commit). (7) `optional`, the reserved `"*"`, and an empty map treated as `{"*": wildcard}`. This touches parsing, 6b and I4 p2-p4. At `729ebc2`, `"*"` is excluded from the omitted-key rule. Well-formedness here: `optional` is a boolean only on a top-level constraint-map entry, and a `"*"` entry is a `wildcard` with no `optional`.
    - False DENYs: J.22.1, J.22.2, J.22.4, J.22.7, J.22.10, J.22.13, J.22.17, J.22.20, J.22.21.
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
 8. (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4.
@@ -101,9 +101,10 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 ## Phase 5
 
-- Update the README for -02, including the `jti` cache's documentation text (as in the CHANGELOG).
+- Update the README for -02, including the `jti` cache's documentation text (as in the CHANGELOG). Its limitation "No stateful replay protection" describes -01: the replay gap it records is closed by step 7i, so the item goes, and what remains (the cache is per instance) is the CHANGELOG text.
+- `docs/ARCHITECTURE.md` (closed-world rules: "There is no optional constraint"; the rev. 3 note on the `"*"` pseudo-argument) and ADR 0001's analysis of `"*"` describe -01. Draft-02 defines `optional` and `"*"` (§3.3); revise both.
 - `eval/METHOD.md`, Documented non-blocks: `pop-replay-within-skew` (7i) and `jcs-ambiguous-constraint-literal` are no longer non-blocks.
-- One "Draft-02" entry in the CHANGELOG for the changes a client sees: JWS alg `Ed25519`, explicit `typ` per role, `aat_hash` required in the PoP (alongside the entries already under Breaking changes).
+- One "Draft-02" entry in the CHANGELOG for the changes a client sees: JWS alg `Ed25519`, explicit `typ` per role, `aat_hash` required in the PoP, `optional` and `"*"` accepted in constraint maps (alongside the entries already under Breaking changes).
 - Regenerate `eval/results` and `interop/results`.
 - Deliver the final `compare_results.py` output, `FINDINGS-02.md` and a summary of the changes.
 
@@ -137,7 +138,8 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
 | `feat/draft-02` | `f5cba18` | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
 | `feat/draft-02` | `6a95c06` | Phase 3 step 6, second commit: step 7i. `proxy.JTICache`, checked and recorded atomically as the last step of `Enforcer.Decide`, after the extension gate; wardend always on, for every tool (CHANGELOG, Breaking changes, with the decided text); the runner maps `track_pop_jti` and checks `replay_state`. The eval case `pop-replay-within-skew` now expects deny at 7i, and its latency cases sign a new PoP per call. J.20.10 agrees; J.20.9 and J.20.11 end at their `replay_state.after` |
-| `feat/draft-02` | the clients commit | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with the nonce commit). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
+| `feat/draft-02` | `7766455` | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with the nonce commit). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
+| `feat/draft-02` | the `optional` commit | Phase 3 step 7: `optional` (a boolean, on a top-level constraint-map entry only) and the reserved `"*"` (a `wildcard` with no `optional`), refused otherwise at 3n/4o; an empty map is `{"*": wildcard}`. 6b checks each argument against its named constraint or the map's `"*"`, then refuses a required argument that is absent; an argument literally named `"*"` is unnamed. 4p2-4p4 follow draft-02 §4.5's key rules over both normalized maps. The chain soundness property now draws optional keys, `"*"` and unnamed arguments, and catches a child that drops an optional key while keeping `"*"`, or relaxes a required one. J.22.1-J.22.23 and J.19.15 agree |
 
 ## Phase 2 notes
 
