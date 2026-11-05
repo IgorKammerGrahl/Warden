@@ -49,6 +49,7 @@ func main() {
 	depth := flag.Int("depth", 1, "chain depth to present: 1 = root only, 2 = one derivation")
 	profile := flag.String("profile", "observed", "capability profile: observed | readonly | searchonly | wildcard | subsetobj | exactobj")
 	probes := flag.Bool("probes", false, "append the framing probes after the replay")
+	requireNonce := flag.Bool("require-nonce", false, "run wardend with -require-nonce; the client retries a tools/call once on -32003")
 	flag.Parse()
 	if *capture == "" || *upstream == "" || *bin == "" || *work == "" {
 		flag.Usage()
@@ -72,7 +73,11 @@ func main() {
 
 	auditPath := *work + "/audit-p2.jsonl"
 	_ = os.Remove(auditPath)
-	p, err := start(*bin, auditPath, *work+"/anchors.json", *upstream)
+	var extra []string
+	if *requireNonce {
+		extra = append(extra, "-require-nonce")
+	}
+	p, err := start(*bin, auditPath, *work+"/anchors.json", *upstream, extra...)
 	if err != nil {
 		die(err)
 	}
@@ -152,6 +157,8 @@ type world struct {
 	priv ed25519.PrivateKey
 	now  int64
 	seq  int
+	// nonce is the latest one wardend handed out (-32003), carried in every PoP.
+	nonce string
 }
 
 func newWorld() *world {
@@ -250,7 +257,7 @@ func (w *world) meta(c *chain, tool string, args json.RawMessage) json.RawMessag
 	pop, err := aat.SignPoP(aat.PoPClaims{
 		JTI: w.jti(), IssuedAt: time.Now().Unix(),
 		TokenID: c.toks[leaf].Claims.JTI, AATHash: aat.ParentHash(c.toks[leaf]), Tool: tool,
-		Args: argMap(args),
+		Args: argMap(args), Nonce: w.nonce,
 	}, c.holder[leaf])
 	if err != nil {
 		die(err)
@@ -271,9 +278,9 @@ type wardend struct {
 	done bool
 }
 
-func start(bin, auditPath, anchors, upstream string) (*wardend, error) {
-	cmd := exec.Command(bin, "-audit", auditPath, "-stats=false",
-		"-trust-anchors", anchors, "--", upstream)
+func start(bin, auditPath, anchors, upstream string, extra ...string) (*wardend, error) {
+	args := append([]string{"-audit", auditPath, "-stats=false", "-trust-anchors", anchors}, extra...)
+	cmd := exec.Command(bin, append(args, "--", upstream)...)
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -313,16 +320,8 @@ type run struct {
 }
 
 func (r *run) send(m message) {
-	raw := m.raw
 	if m.method == "tools/call" {
-		raw = inject(m.raw, r.w.meta(r.ch, m.tool, m.args))
 		r.nCalls++
-	}
-	if _, err := r.p.in.Write(append([]byte(raw), '\n')); err != nil {
-		die(err)
-	}
-	if len(m.id) == 0 || string(m.id) == "null" {
-		return
 	}
 	var resp struct {
 		ID     json.RawMessage `json:"id"`
@@ -336,8 +335,31 @@ func (r *run) send(m message) {
 			Data    json.RawMessage `json:"data"`
 		} `json:"error"`
 	}
-	if err := r.p.dec.Decode(&resp); err != nil {
-		die(fmt.Errorf("decode response for %s: %w", m.method, err))
+	for retried := false; ; retried = true {
+		raw := m.raw
+		if m.method == "tools/call" {
+			raw = inject(m.raw, r.w.meta(r.ch, m.tool, m.args))
+		}
+		if _, err := r.p.in.Write(append([]byte(raw), '\n')); err != nil {
+			die(err)
+		}
+		if len(m.id) == 0 || string(m.id) == "null" {
+			return
+		}
+		resp.Result, resp.Error = nil, nil
+		if err := r.p.dec.Decode(&resp); err != nil {
+			die(fmt.Errorf("decode response for %s: %w", m.method, err))
+		}
+		// One retry on -32003, with a new PoP carrying the nonce wardend
+		// handed out (draft-02 step 7h).
+		if retried || resp.Error == nil || resp.Error.Code != proxy.ErrCodeUseNonce {
+			break
+		}
+		var d struct {
+			Nonce string `json:"nonce"`
+		}
+		_ = json.Unmarshal(resp.Error.Data, &d)
+		r.w.nonce = d.Nonce
 	}
 	if m.method != "tools/call" {
 		return

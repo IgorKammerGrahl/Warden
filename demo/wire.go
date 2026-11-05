@@ -21,6 +21,8 @@ type wire struct {
 	in   *json.Decoder // proxy -> client
 	recs <-chan audit.Record
 	id   int
+	// nonce is the latest one warden handed out (-32003), carried in every PoP.
+	nonce string
 }
 
 type rpcResp struct {

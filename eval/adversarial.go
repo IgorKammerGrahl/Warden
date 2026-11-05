@@ -648,6 +648,21 @@ func adversarialCases(w *world) []Case {
 	return out
 }
 
+// nonceReplayCase is the one adversarial case that needs two wardend
+// processes, so runCorpus does not present it; runNonceReplay does. A proof
+// bound to one instance's nonce is replayed at another instance, both with
+// -require-nonce (draft-02 §9.5, step 7h). The chain is returned so the
+// runner can sign the PoP once instance A has handed out its nonce.
+func nonceReplayCase(w *world) (Case, *chain) {
+	c := newChain(w, advTools, 8).derive(advEcho, nil).must()
+	k := attack(Case{Name: "nonce-bound-pop-at-another-instance", Class: "T5", Invariant: "I6",
+		Profile: "warden", Tool: "echo", WantRef: "draft-02 §8 step 7h, §9.5",
+		Note: "a PoP accepted by one wardend under its nonce, presented to a second wardend: " +
+			"nonces are per process, so the second never issued it and refuses at 7h",
+	}, c, goodArgs)
+	return k, c
+}
+
 // nestedAll builds an all-constraint nested n deep, for the depth limit.
 func nestedAll(n int) string {
 	s := `{"constraint_type":"exact","value":"ping"}`

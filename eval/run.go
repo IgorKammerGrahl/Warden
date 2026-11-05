@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/igorkg/warden/internal/aat"
 	"github.com/igorkg/warden/internal/audit"
+	"github.com/igorkg/warden/internal/proxy"
 )
 
 // roleEnv re-execs this binary as the upstream MCP server. wardend spawns its
@@ -131,6 +133,24 @@ func (w *wardend) invoke(k Case) (rpcResponse, error) {
 	return w.call(msg)
 }
 
+// invokeRetry is invoke as a client of a wardend that requires a nonce does
+// it: on -32003 it retries once, with the binding resign builds around the
+// nonce in the error's data (draft-02 step 7h).
+func (w *wardend) invokeRetry(k Case, resign func(nonce string) json.RawMessage) (rpcResponse, error) {
+	resp, err := w.invoke(k)
+	if err != nil || resp.Error == nil || resp.Error.Code != proxy.ErrCodeUseNonce {
+		return resp, err
+	}
+	var d struct {
+		Nonce string `json:"nonce"`
+	}
+	if err := json.Unmarshal(resp.Error.Data, &d); err != nil || d.Nonce == "" {
+		return resp, fmt.Errorf("-32003 carried no data.nonce: %s", resp.Error.Data)
+	}
+	k.Meta = resign(d.Nonce)
+	return w.invoke(k)
+}
+
 func (w *wardend) close() {
 	_ = w.in.Close()
 	// Drain whatever is still in flight so the proxy's own shutdown path runs
@@ -186,8 +206,9 @@ type Result struct {
 	// SameScope is chain.same_scope from the record.
 	SameScope []int `json:"same_scope,omitempty"`
 	// WireCode is the JSON-RPC error code the client saw, 0 for a result or a
-	// notification. -32001 is warden's denial; anything else came from the
-	// upstream, which means warden forwarded.
+	// notification. -32001 is warden's denial, and -32003 its step 7h denial
+	// carrying a nonce; anything else came from the upstream, which means
+	// warden forwarded.
 	WireCode int `json:"wire_code"`
 	// OK is whether Decision matched Expect.
 	OK bool `json:"ok"`
@@ -293,6 +314,62 @@ func runCorpus(bin, dir string, cases []Case) ([]Result, error) {
 		results = append(results, res)
 	}
 	return results, nil
+}
+
+// runNonceReplay presents nonceReplayCase. The holder's client at instance A
+// is refused with -32003, retries once with a new PoP carrying A's nonce, and
+// is served. That same PoP, bytes unchanged, is then presented at instance B,
+// and the case's result is B's decision, read from B's audit record.
+func runNonceReplay(bin, dir string, k Case, c *chain) (Result, error) {
+	anchors := filepath.Join(dir, "anchors.json")
+	a, err := startWardend(bin, filepath.Join(dir, "nonce-a-audit.jsonl"), "-trust-anchors", anchors, "-require-nonce")
+	if err != nil {
+		return Result{}, err
+	}
+	leaf := len(c.holder) - 1
+	resp, err := a.invokeRetry(k, func(nonce string) json.RawMessage {
+		k.Meta = meta(string(mustMarshal(c.raws)), c.popAt(leaf, k.Tool, k.Args,
+			func(p *aat.PoPClaims) { p.Nonce = nonce }), proxy.SpecVersion)
+		return k.Meta
+	})
+	a.close()
+	if err != nil {
+		return Result{}, fmt.Errorf("case %s, instance A: %w", k.Name, err)
+	}
+	if resp.Error != nil {
+		return Result{}, fmt.Errorf("case %s: instance A refused the retry carrying its own nonce: "+
+			"code %d, %s; the replay at B would test nothing", k.Name, resp.Error.Code, resp.Error.Data)
+	}
+
+	bPath := filepath.Join(dir, "nonce-b-audit.jsonl")
+	b, err := startWardend(bin, bPath, "-trust-anchors", anchors, "-require-nonce")
+	if err != nil {
+		return Result{}, err
+	}
+	resp, err = b.invoke(k) // the PoP A accepted, unchanged
+	b.close()
+	if err != nil {
+		return Result{}, fmt.Errorf("case %s, instance B: %w", k.Name, err)
+	}
+	recs, err := readAudit(bPath)
+	if err != nil {
+		return Result{}, err
+	}
+	if len(recs) != 1 {
+		return Result{}, fmt.Errorf("case %s: instance B wrote %d records for one call", k.Name, len(recs))
+	}
+	r := recs[0]
+	res := Result{Case: k, Decision: r.Decision, SameScope: r.Chain.SameScope,
+		LatencyUS: r.LatencyUS, UpstreamUS: r.UpstreamUS, OverheadUS: r.OverheadUS}
+	if resp.Error != nil {
+		res.WireCode = resp.Error.Code
+	}
+	if last := len(r.Trace) - 1; last >= 0 && r.Trace[last].Outcome == "deny" {
+		res.Ref, res.Stage, res.Detail = r.Trace[last].Ref, r.Trace[last].Stage, r.Trace[last].Detail
+	}
+	res.OK = res.Decision == k.Expect
+	res.RefMismatch = res.Decision == "deny" && k.WantRef != "" && res.Ref != k.WantRef
+	return res, nil
 }
 
 // --- latency ---------------------------------------------------------------

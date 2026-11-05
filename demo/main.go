@@ -120,11 +120,15 @@ func run() error {
 	chainAB := []string{rootTok.Compact(), bTok.Compact()}
 
 	// --- warden, and the server behind it ---------------------------------
+	// Nonces required, as wardend -require-nonce does, so B's first PoP is
+	// answered with -32003 and the retry below is part of every run.
+	nonces := &proxy.Nonces{}
 	w, closeAll, err := start(&proxy.Enforcer{Verifier: &aat.Verifier{
 		TrustAnchors: []aat.TrustAnchor{{Issuer: rootIssuer, Key: aat.NewJWK(aPub)}},
 		Limits:       core.DefaultLimits,
 		PoPSkew:      aat.DefaultPoPSkew,
-	}})
+		AcceptNonce:  nonces.Accepts,
+	}, Nonces: nonces})
 	if err != nil {
 		return err
 	}
@@ -306,25 +310,40 @@ type attempt struct {
 
 func (w *wire) attempt(a attempt) error {
 	args := json.RawMessage(a.args)
-	popJWT, err := aat.SignPoP(aat.PoPClaims{
-		JTI:      fmt.Sprintf("pop-%d-%s", w.id, a.tool),
-		IssuedAt: time.Now().Unix(),
-		TokenID:  a.leaf.Claims.JTI,
-		AATHash:  aat.ParentHash(a.leaf),
-		Tool:     a.tool,
-		Args:     argMap(args),
-	}, a.holder)
-	if err != nil {
-		return fmt.Errorf("sign pop: %w", err)
-	}
-
-	resp, rec, err := w.call(a.tool, args, map[string]json.RawMessage{
-		proxy.MetaChain: mustJSON(a.chain),
-		proxy.MetaPoP:   mustJSON(popJWT),
-		proxy.MetaSpec:  mustJSON(proxy.SpecVersion),
-	})
-	if err != nil {
-		return err
+	var resp rpcResp
+	var rec audit.Record
+	retried := false
+	for {
+		popJWT, err := aat.SignPoP(aat.PoPClaims{
+			JTI:      fmt.Sprintf("pop-%d-%s", w.id, a.tool),
+			IssuedAt: time.Now().Unix(),
+			TokenID:  a.leaf.Claims.JTI,
+			AATHash:  aat.ParentHash(a.leaf),
+			Tool:     a.tool,
+			Args:     argMap(args),
+			Nonce:    w.nonce,
+		}, a.holder)
+		if err != nil {
+			return fmt.Errorf("sign pop: %w", err)
+		}
+		resp, rec, err = w.call(a.tool, args, map[string]json.RawMessage{
+			proxy.MetaChain: mustJSON(a.chain),
+			proxy.MetaPoP:   mustJSON(popJWT),
+			proxy.MetaSpec:  mustJSON(proxy.SpecVersion),
+		})
+		if err != nil {
+			return err
+		}
+		// One retry on -32003, with a new PoP carrying the nonce warden
+		// handed out (draft-02 step 7h).
+		if retried || resp.Error == nil || resp.Error.Code != proxy.ErrCodeUseNonce {
+			break
+		}
+		var d struct {
+			Nonce string `json:"nonce"`
+		}
+		_ = json.Unmarshal(resp.Error.Data, &d)
+		w.nonce, retried = d.Nonce, true
 	}
 	if rec.Decision != a.expect {
 		return fmt.Errorf("%s: warden decided %q, the script says %q",
@@ -332,6 +351,10 @@ func (w *wire) attempt(a attempt) error {
 	}
 
 	fmt.Printf("  B calls  %s %s\n\n", a.tool, prettyArgs(args))
+	if retried {
+		fmt.Println("  (warden first answered -32003 with a nonce; B signed a new PoP carrying it and retried)")
+		fmt.Println()
+	}
 	if rec.Decision == audit.DecisionPermit {
 		fmt.Printf("  ALLOWED  the server answered: %s\n\n", resultText(resp))
 	} else {

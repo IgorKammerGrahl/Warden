@@ -14,28 +14,29 @@ to the state, the order, a decision or an open item.
 | Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | the `jti` cache commit (Phase 3 step 6, 7i); the next commit records its hash |
+| Last code commit | the clients commit (Phase 3 step 6, complete); the next commit records its hash |
 | Baseline | by verdict **218 PASS / 11 FAIL**; by verdict and step **199 PASS**, 11 verdict FAIL, 19 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
-| Next | Phase 3 step 6, last commit: warden's clients retry on -32003, and the eval's two-instance nonce case (see "Next" below). Model and effort for step 6 are confirmed (strong, high) |
+| Next | Phase 3 step 7, the first false-DENY group (`optional`, the reserved `"*"`, the empty map). It waits on the model and effort for it |
 
 To check the state:
 
 ```
 go test ./...                    # green except determinism/ (2 expected failures, until step 16)
 go run ./interop/vectors [-v]    # both summaries; writes interop/vectors/results/729ebc2.json
-go run ./eval -n 5 -out <tmpdir> # 84/84 ok
+go run ./eval -n 5 -out <tmpdir> # 85/85 ok
 ```
 
 The eval's reference is `eval/results/results.json`, which predates the
 branch. Compared case by case on expect, decision, ok, stage and ref, the
 expected differences are `jcs-ambiguous-constraint-literal`, which now expects
 and gets deny because of the admissibility commits, and
-`pop-replay-within-skew`, which now expects and gets deny at step 7i.
+`pop-replay-within-skew`, which now expects and gets deny at step 7i. The
+reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 `eval/results` is regenerated in Phase 5.
 
 ## Rules
 
-- Every commit: `go test ./...` green (apart from `determinism/` until step 16), `go run ./interop/vectors` run with its results file updated, and the eval at 84/84.
+- Every commit: `go test ./...` green (apart from `determinism/` until step 16), `go run ./interop/vectors` run with its results file updated, and the eval at 85/85.
 - The ratchet: `interop/vectors/ratchet.json` lists every vector that agrees with the suite, on verdict and on verdict and step, and `TestRatchet` fails if a listed vector stops agreeing. A commit that makes vectors agree adds their IDs to the lists in the same commit; the test logs each one it finds unlisted.
 - A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass, and the maintainer is told before work goes on.
 - Stop and ask if a ratchet ID stops passing, if a design decision comes up that this plan does not cover, or if the spec is ambiguous.
@@ -52,13 +53,9 @@ and gets deny because of the admissibility commits, and
 - **Structured step**: every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier.
 - **Parser differentials** found in the published version were fixed on `main`, not on this branch: repeated member names refused where warden decides, and exact member-name matching (`internal/exactjson`).
 
-## Next: Phase 3 step 6, nonce and `jti`
+## Next: Phase 3 step 7
 
-Vectors: J.6.5 and J.6.7 (7h) and J.20.10 (7i) agree; J.20.9 and J.20.11 agree with their `replay_state` checked.
-
-Three commits, each with the Rules' checks: the nonce (7h, done), the `jti` cache (7i, done), then warden's clients and the eval case. The decisions are under "Decisions already taken".
-
-Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it (done), maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after` (done).
+The first false-DENY group, item 7 below. Step 6 is complete: its decisions are under "Decisions already taken" and its three commits in "Done".
 
 ## Phase 3: commit order
 
@@ -71,7 +68,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 3. Done (`08f7365`). PoP: `aat_hash`, `aat_aud`, admissible `hta`, no JCS requirement, 7a-7b ahead of 6, and the case-variant test from the checklist.
 4. Done (`05ae18a`). Constraint well-formedness at 3n/4o.
 5. Done (`be3835d`). Chain `aud` (6c).
-6. (11) Step 7h nonce (done, `f5cba18`) and step 7i `jti` check-and-record (done, the `jti` cache commit); the clients and the eval case remain, see "Next" above. Vectors: J.6.5, J.6.7, J.20.10 (agree).
+6. Done (`f5cba18`, `6a95c06`, the clients commit). (11) Step 7h nonce and step 7i `jti` check-and-record, warden's clients and the eval case. J.6.5, J.6.7 and J.20.10 agree.
 
 **False DENYs**
 
@@ -100,7 +97,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 ## Before merging into `main`
 
-- Run `shakedown2` against a real server; until then it only compiles.
+- Run `shakedown2` against a real server, once more with `-require-nonce` (its client retries once on -32003); until then it has only run against the eval's test server.
 
 ## Phase 5
 
@@ -139,7 +136,8 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
 | `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
 | `feat/draft-02` | `f5cba18` | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
-| `feat/draft-02` | the `jti` cache commit | Phase 3 step 6, second commit: step 7i. `proxy.JTICache`, checked and recorded atomically as the last step of `Enforcer.Decide`, after the extension gate; wardend always on, for every tool (CHANGELOG, Breaking changes, with the decided text); the runner maps `track_pop_jti` and checks `replay_state`. The eval case `pop-replay-within-skew` now expects deny at 7i, and its latency cases sign a new PoP per call. J.20.10 agrees; J.20.9 and J.20.11 end at their `replay_state.after` |
+| `feat/draft-02` | `6a95c06` | Phase 3 step 6, second commit: step 7i. `proxy.JTICache`, checked and recorded atomically as the last step of `Enforcer.Decide`, after the extension gate; wardend always on, for every tool (CHANGELOG, Breaking changes, with the decided text); the runner maps `track_pop_jti` and checks `replay_state`. The eval case `pop-replay-within-skew` now expects deny at 7i, and its latency cases sign a new PoP per call. J.20.10 agrees; J.20.9 and J.20.11 end at their `replay_state.after` |
+| `feat/draft-02` | the clients commit | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with the nonce commit). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
 
 ## Phase 2 notes
 

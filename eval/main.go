@@ -61,13 +61,21 @@ func run() error {
 	}
 
 	cases := append(benignCases(w), adversarialCases(w)...)
-	if err := writeJSON(filepath.Join(dir, "corpus.json"), cases); err != nil {
+	nonceCase, nonceChain := nonceReplayCase(w)
+	if err := writeJSON(filepath.Join(dir, "corpus.json"), append(cases, nonceCase)); err != nil {
 		return err
 	}
 	results, err := runCorpus(bin, dir, cases)
 	if err != nil {
 		return err
 	}
+	// Two wardend processes, so not part of the corpus run.
+	nr, err := runNonceReplay(bin, dir, nonceCase, nonceChain)
+	if err != nil {
+		return err
+	}
+	results = append(results, nr)
+	cases = append(cases, nonceCase)
 
 	// Latency. Enforcing at three depths, and the same binary relaying without
 	// deciding as the control — bound (the _meta is there, nothing reads it)
