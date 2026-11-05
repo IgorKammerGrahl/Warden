@@ -14,9 +14,9 @@ to the state, the order, a decision or an open item.
 | Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | `be3835d` (Phase 3 step 5, chain `aud`) |
-| Baseline | by verdict **215 PASS / 14 FAIL**; by verdict and step **196 PASS**, 14 verdict FAIL, 19 step-only FAIL |
-| Next | Phase 3 step 6, nonce and `jti`. It waits on one decision (below) and on the model and effort for the phase |
+| Last code commit | the nonce commit (Phase 3 step 6, 7h); the next commit records its hash |
+| Baseline | by verdict **217 PASS / 12 FAIL**; by verdict and step **198 PASS**, 12 verdict FAIL, 19 step-only FAIL |
+| Next | Phase 3 step 6, the rest: the PoP `jti` cache (7i), then warden's clients and the eval case (see "Next" below). Model and effort for step 6 are confirmed (strong, high) |
 
 To check the state:
 
@@ -46,23 +46,18 @@ regenerated in Phase 5.
 - **Audience, option (b).** `-audience` is the enforcement point's identifier (draft-02 §3.2): a present `aat_aud` or `aud` must equal it exactly, whatever the policy, and with no identifier every present value is refused. `-require-pop-audience` defaults on when `-audience` is set, so no deployment weakens on upgrade; `-require-chain-audience` defaults off. Either require flag without `-audience` is a startup error, and wardend logs the policy in effect at startup. Both are in the CHANGELOG under Breaking changes.
 - **typ** is compared exactly (`aat+jwt`, `aat-pop+jwt`); the media-type reading is FINDINGS T2. **crit** in any shape is refused, since Warden understands no critical parameter.
 - **aat_hash** uses the `par_hash` formula (`ParentHash(leaf)`). The PoP payload need not be JCS; `SignPoP` still emits it. 7a-7b run before step 6 (the §8 SHOULD); the PoP's claim-shape checks run in that parse, so they also precede 6b.
-- **PoP `jti` cache** (step 6): in memory, per instance, for all tools. Document it with these words: "conformant only on a single instance; in a replicated deployment with side-effecting tools, it violates the MUST of §7.3". A retry needs a new PoP.
+- **PoP `jti` cache** (step 6): in memory, per instance, for all tools. Document it with these words: "conformant only on a single instance; in a replicated deployment with side-effecting tools, it violates the MUST of §7.3". Then, with these words: "With -require-nonce, a proof is accepted only by the instance that issued its nonce, which prevents cross-instance replay in practice. The conformance statement above for replicated deployments still applies." A retry needs a new PoP. The 7i check-and-record runs last in `proxy.Enforcer.Decide`, after the stage-5 extension gate, because that gate is an authorization check and runs after `Verify`.
+- **Nonce delivery over MCP, option (a)** (step 6, 7h). A 7h denial answers JSON-RPC **-32003** (DPoP's `use_dpop_nonce` is a distinct error too) with `data.nonce`; every other denial stays -32001, and the audit records the 7h DENY. `-require-nonce`, off by default, all tools, independent of `-audience`. Nonces are per process: two slots (current, previous), each accepted for 10 minutes after issue, a new one minted lazily on a 7h denial once the current one is past half of that, no flag; `crypto/rand` (`rand.Text`, 128 bits), compared with `crypto/subtle`. A nonce is not single-use; 7i stops a proof being accepted twice. The nonce claim is read only by 7h: one that is not a string is no nonce, and where none is required it is not looked at (7c lists the claims whose types it checks, and nonce is not one). Warden's own clients (demo, eval, aattest, the shakedown2 client) retry once on -32003, and the eval gains a case: one PoP presented to two wardend instances with `-require-nonce`, the second denies at 7h.
 - **Structured step**: every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier.
 - **Parser differentials** found in the published version were fixed on `main`, not on this branch: repeated member names refused where warden decides, and exact member-name matching (`internal/exactjson`).
 
 ## Next: Phase 3 step 6, nonce and `jti`
 
-Vectors: J.6.5 and J.6.7 (7h), J.20.10 (7i). J.20.9 and J.20.11 already agree on the verdict; their `replay_state` must be checked too.
+Vectors: J.6.5 and J.6.7 (7h, agree since the nonce commit), J.20.10 (7i). J.20.9 and J.20.11 already agree on the verdict; their `replay_state` must be checked too.
 
-**Pending decision: how the nonce reaches the holder over MCP.** Draft-02 §9.5 follows DPoP's server-provided nonce (RFC 9449 §9): the enforcement point supplies a nonce and requires the PoP to carry it. DPoP delivers it in an HTTP header, which MCP over stdio does not have. The options seen so far:
+Three commits, each with the Rules' checks: the nonce (7h, done), the `jti` cache (7i), then warden's clients and the eval case. The decisions are under "Decisions already taken".
 
-- (a) A denial whose JSON-RPC error data carries a fresh nonce, as DPoP's `use_dpop_nonce` error does; the client retries with a new PoP that includes it.
-- (b) A fresh nonce in the `_meta` of responses the client already receives, and the client uses the latest.
-- (c) A dedicated method. Clients would need to know it, and the relay's allow-list would need it.
-
-The decision also settles how long a nonce is accepted, and whether nonce state, like the `jti` cache, is per instance.
-
-Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it, maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after`.
+Already settled for this step: the 7i check-and-record is atomic and runs after every other check, recording only on PERMIT, with the documentation text above. The runner maps the `nonce` policy to an enforcement point that issued exactly that value and accepts it (done), maps `track_pop_jti` to tracking on, seeds the cache from `replay_state.before`, and compares the result with `replay_state.after`.
 
 ## Phase 3: commit order
 
@@ -75,7 +70,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 3. Done (`08f7365`). PoP: `aat_hash`, `aat_aud`, admissible `hta`, no JCS requirement, 7a-7b ahead of 6, and the case-variant test from the checklist.
 4. Done (`05ae18a`). Constraint well-formedness at 3n/4o.
 5. Done (`be3835d`). Chain `aud` (6c).
-6. (11) Step 7h nonce and step 7i `jti` check-and-record; see "Next" above. Vectors: J.6.5, J.6.7, J.20.10.
+6. (11) Step 7h nonce (done, the nonce commit) and step 7i `jti` check-and-record; see "Next" above. Vectors: J.6.5, J.6.7 (agree), J.20.10.
 
 **False DENYs**
 
@@ -141,9 +136,10 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `08f7365` | Phase 3 step 3: `aat_hash` required and checked at 7c; a present `aat_aud` must identify the enforcement point, with `-require-pop-audience` as a separate policy (CHANGELOG, Breaking changes); admissible numbers in `hta`; no JCS requirement on the PoP; 7a-7b ahead of step 6. J.6.4 and J.20.7 agree; J.20.14 and J.20.17 now agree on the step too |
 | `feat/draft-02` | `05ae18a` | Phase 3 step 4: `one_of.values` non-empty; range bounds numbers (not null), `min` <= `max`, inclusive flags booleans and only with their bound (3n, 4o). J.8.6, J.8.17, J.8.21 and J.8.24 agree |
 | `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
+| `feat/draft-02` | the nonce commit | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
 
 ## Phase 2 notes
 
 - `interop/vectors` runs every vector through `proxy.Enforcer.Decide`, refuses any suite but the pinned one, writes `compare_results.py` input and prints both summaries; `-v` adds each vector's policy-to-Verifier mapping, `replay_state` and outcome.
 - Against the regex attribution used before the structured step, 226 of 229 vectors carried the same step. Three were relabelled on purpose and still disagree with their vectors: J.14.b became 3b (an empty signature segment, refused before the alg check, where the vector expects 3a), and J.20.14 and J.20.17 became 7b (the -01 PoP JCS check; since step 3 they agree, at 7c and 7f).
-- Hand-checked when the runner was built, one vector per policy type: `require_pop_aud` J.6.1 (DENY 7d, agrees), `nonce` J.6.5 (not mapped yet), `require_chain_aud` J.6.10 (mapped since step 5, agrees), `track_pop_jti` J.20.9 (not mapped yet; agrees on the verdict), `params` override J.23.2 (DENY 2a, agrees).
+- Hand-checked when the runner was built, one vector per policy type: `require_pop_aud` J.6.1 (DENY 7d, agrees), `nonce` J.6.5 (mapped since step 6, DENY 7h, agrees), `require_chain_aud` J.6.10 (mapped since step 5, agrees), `track_pop_jti` J.20.9 (not mapped yet; agrees on the verdict), `params` override J.23.2 (DENY 2a, agrees).

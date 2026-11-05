@@ -851,6 +851,78 @@ func TestPoPClaimNamesMatchExactly(t *testing.T) {
 	}
 }
 
+// TestPoPNonce is draft-02 step 7h. Where a nonce is required, the PoP must
+// carry one the enforcement point accepts. Where none is required the claim is
+// not looked at, whatever its value or shape (FINDINGS G6), since 7c lists the
+// claims whose types it checks and nonce is not one of them.
+func TestPoPNonce(t *testing.T) {
+	f := newChainFixture(t)
+	chain := f.mint(t)
+	leaf, err := Parse(chain[2])
+	if err != nil {
+		t.Fatalf("Parse leaf: %v", err)
+	}
+	const issued = "e1c8a7f4-3b2d-4c5e-9f6a-7b8c9d0e1f2a"
+	accept := func(n string) bool { return n == issued }
+	pop := func(nonce string) string { // nonce is the member's JSON, "" for none
+		member := ""
+		if nonce != "" {
+			member = `,"nonce":` + nonce
+		}
+		return signPoPPayload(t, `{"jti":"c980f2a1-4a37-4e88-bb3c-9defd37c0007","iat":`+fmt.Sprint(chainNow)+
+			`,"aat_id":"`+leaf.Claims.JTI+`","aat_hash":"`+ParentHash(leaf)+
+			`","aat_tool":"read_file","hta":{"path":"/data/q3.pdf","mode":"r"}`+member+`}`, f.workerPriv)
+	}
+
+	for _, tc := range []struct {
+		name     string
+		nonce    string
+		required bool
+		want     string // "" for PERMIT, else the step that denies
+	}{
+		{"required, issued", `"` + issued + `"`, true, ""},
+		{"required, absent", "", true, "7h"},
+		{"required, not issued here", `"0b1c2d3e-0000-4000-8000-000000000000"`, true, "7h"},
+		{"required, empty", `""`, true, "7h"},
+		{"required, not a string", `42`, true, "7h"},
+		{"required, null", `null`, true, "7h"},
+		{"not required, carried anyway", `"` + issued + `"`, false, ""},
+		{"not required, not a string", `{"x":1}`, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := f.verifier()
+			if tc.required {
+				v.AcceptNonce = accept
+			}
+			err := v.Verify(chain, "read_file", goodArgs, pop(tc.nonce))
+			if got := core.StepOf(err); (err == nil) != (tc.want == "") || got != tc.want {
+				t.Errorf("Verify = %v (step %q), want step %q", err, got, tc.want)
+			}
+		})
+	}
+
+	// SignPoP emits the claim and ParsePoP reads it back.
+	compact, err := SignPoP(PoPClaims{
+		JTI: "c980f2a1-4a37-4e88-bb3c-9defd37c0008", IssuedAt: chainNow, TokenID: leaf.Claims.JTI,
+		AATHash: ParentHash(leaf), Tool: "read_file", Args: goodArgs, Nonce: issued,
+	}, f.workerPriv)
+	if err != nil {
+		t.Fatalf("SignPoP: %v", err)
+	}
+	p, err := ParsePoP(compact)
+	if err != nil {
+		t.Fatalf("ParsePoP(SignPoP): %v", err)
+	}
+	if p.Claims.Nonce != issued {
+		t.Fatalf("ParsePoP(SignPoP) nonce = %q, want %q", p.Claims.Nonce, issued)
+	}
+	v := f.verifier()
+	v.AcceptNonce = accept
+	if err := v.Verify(chain, "read_file", goodArgs, compact); err != nil {
+		t.Errorf("Verify of a signed nonce = %v, want PERMIT", err)
+	}
+}
+
 // TestPoPHTANumbersAreAdmissible is draft-02 step 7f's first half: hta
 // 9007199254740993 canonicalizes to the same JCS as the argument
 // 9007199254740992, so the comparison alone would accept a PoP that never

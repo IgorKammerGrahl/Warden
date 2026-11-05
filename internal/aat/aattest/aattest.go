@@ -83,6 +83,9 @@ type Fixture struct {
 	Anchor *aat.JWK
 	// Chain is root-to-leaf compact JWTs, ready for the §3.1 binding.
 	Chain []string
+	// Nonce, when set, goes into every PoP this fixture signs (draft-02
+	// step 7h): the value an enforcement point that requires one handed out.
+	Nonce string
 
 	leafHolder ed25519.PrivateKey
 	leafJTI    string
@@ -276,6 +279,7 @@ func (f *Fixture) PoP(t testing.TB, tool string, args map[string]any) string {
 		AATHash:  aat.ParentHash(leaf),
 		Tool:     tool,
 		Args:     args,
+		Nonce:    f.Nonce,
 	}, f.leafHolder)
 	if err != nil {
 		t.Fatalf("SignPoP: %v", err)

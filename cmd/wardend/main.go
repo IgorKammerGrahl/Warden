@@ -68,6 +68,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		"refuse a PoP that carries no aat_aud (step 7d); on by default when -audience is set, and an error without it")
 	requireChainAud := fs.Bool("require-chain-audience", false,
 		"refuse a chain in which no token carries aud (step 6c); needs -audience. A token that carries aud is checked against -audience either way")
+	requireNonce := fs.Bool("require-nonce", false,
+		"refuse a PoP that carries no nonce this process issued in the last 10 minutes (step 7h). The refusal is JSON-RPC "+
+			"error -32003 with a fresh nonce in data.nonce, and the client retries once with a new PoP carrying it. "+
+			"Nonces are this process's own, so every other wardend refuses a PoP that carries one")
 	maxDepth := fs.Int("max-delegation-depth", 8,
 		"the deployment's MAX_DELEGATION_DEPTH (§4.3); the draft recommends no value, topology decides")
 	maxLifetime := fs.Duration("max-token-lifetime", 90*24*time.Hour,
@@ -97,7 +101,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		requirePoPGiven: given["require-pop-audience"],
 		requireChain:    *requireChainAud,
 	}
-	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, aud, *maxDepth, *maxLifetime, logger.Printf)
+	enforcer, err := buildEnforcer(*passthroughOnly, *anchorsPath, aud, *requireNonce, *maxDepth, *maxLifetime, logger.Printf)
 	if err != nil {
 		return err
 	}
@@ -105,6 +109,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		v := enforcer.Verifier
 		logger.Printf("audience policy: identifier=%q require_pop_aud=%t require_chain_aud=%t",
 			v.Audience, v.RequirePoPAudience, v.RequireChainAudience)
+		logger.Printf("nonce policy: require_nonce=%t", enforcer.Nonces != nil)
 	}
 
 	var auditOut io.Writer = stderr
@@ -169,8 +174,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 // client. There is also no defensible default: a trust anchor is the deployment
 // naming who may issue authority, and guessing that is guessing the answer to
 // the only question the operator has to answer.
-func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, maxDepth int, maxLifetime time.Duration,
-	warn func(format string, v ...any)) (*proxy.Enforcer, error) {
+func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, requireNonce bool, maxDepth int,
+	maxLifetime time.Duration, warn func(format string, v ...any)) (*proxy.Enforcer, error) {
 	if passthroughOnly {
 		if anchorsPath != "" {
 			return nil, errors.New("-trust-anchors was given with -passthrough-only, " +
@@ -196,7 +201,7 @@ func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, 
 	if err != nil {
 		return nil, err
 	}
-	return &proxy.Enforcer{
+	e := &proxy.Enforcer{
 		Verifier: &aat.Verifier{
 			TrustAnchors: anchors,
 			Limits: core.Limits{
@@ -209,7 +214,12 @@ func buildEnforcer(passthroughOnly bool, anchorsPath string, aud audienceFlags, 
 			RequirePoPAudience:   requirePoP,
 			RequireChainAudience: requireChain,
 		},
-	}, nil
+	}
+	if requireNonce {
+		e.Nonces = &proxy.Nonces{}
+		e.Verifier.AcceptNonce = e.Nonces.Accepts
+	}
+	return e, nil
 }
 
 // audienceFlags is how -audience and the two -require-*-audience flags

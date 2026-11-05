@@ -225,6 +225,16 @@ func decide(s suite, v vector) (result, string) {
 				ver.RequireChainAudience = true
 				mapping = append(mapping, "require_chain_aud -> Verifier.RequireChainAudience")
 			}
+		case "nonce":
+			// An enforcement point that issued exactly this value and still
+			// accepts it, and nothing else.
+			var issued string
+			if err := json.Unmarshal(v.Policy[key], &issued); err != nil {
+				mapping = append(mapping, fmt.Sprintf("nonce=%s -> not mapped (not a string)", v.Policy[key]))
+				continue
+			}
+			ver.AcceptNonce = func(n string) bool { return n == issued }
+			mapping = append(mapping, fmt.Sprintf("nonce=%q -> Verifier.AcceptNonce accepts only it", issued))
 		default:
 			mapping = append(mapping, fmt.Sprintf("%s=%s -> not mapped (no counterpart yet)", key, v.Policy[key]))
 		}

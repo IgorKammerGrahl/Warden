@@ -30,6 +30,12 @@ type PoPClaims struct {
 	Audience string `json:"aat_aud,omitempty"`
 	// Args is the hta member: argument names to argument values.
 	Args map[string]any `json:"hta"`
+	// Nonce is OPTIONAL: a value the enforcement point supplied (draft-02
+	// §7.2). Only step 7h reads it, and only where a nonce is required, so its
+	// shape is not a parse error: ParsePoP fills it when the claim is a string
+	// and leaves it empty otherwise. The "-" keeps it out of the strict decode;
+	// SignPoP emits it.
+	Nonce string `json:"-"`
 }
 
 var requiredPoPClaims = []string{"jti", "iat", "aat_id", "aat_hash", "aat_tool", "hta"}
@@ -48,7 +54,10 @@ func SignPoP(c PoPClaims, key ed25519.PrivateKey) (string, error) {
 		return "", err
 	}
 
-	raw, err := json.Marshal(c)
+	raw, err := json.Marshal(struct {
+		PoPClaims
+		Nonce string `json:"nonce,omitempty"`
+	}{c, c.Nonce})
 	if err != nil {
 		return "", fmt.Errorf("aat: marshal PoP claims: %w", err)
 	}
@@ -100,6 +109,9 @@ func ParsePoP(compact string) (*PoP, error) {
 	// distinction is drawn here.
 	if _, ok := present["aat_aud"]; ok && c.Audience == "" {
 		return nil, claimErr("aat_aud", errors.New("aat: PoP aat_aud is present but empty"))
+	}
+	if raw, ok := present["nonce"]; ok {
+		_ = json.Unmarshal(raw, &c.Nonce) // not a string: left empty, which 7h reads as no nonce
 	}
 	if err := c.validate(); err != nil {
 		return nil, err

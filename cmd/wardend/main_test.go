@@ -125,7 +125,7 @@ func proxiedServer(t *testing.T) *proxied {
 
 // enforcingServer runs wardend enforcing against f's trust anchor, with the
 // upstream spawned exactly as it would be in production.
-func enforcingServer(t *testing.T, f *aattest.Fixture) *proxied {
+func enforcingServer(t *testing.T, f *aattest.Fixture, flags ...string) *proxied {
 	t.Helper()
 	anchors := t.TempDir() + "/anchors.json"
 	b, err := json.Marshal([]aat.TrustAnchor{{Issuer: aattest.RootIssuer, Key: f.Anchor}})
@@ -135,7 +135,7 @@ func enforcingServer(t *testing.T, f *aattest.Fixture) *proxied {
 	if err := os.WriteFile(anchors, b, 0o600); err != nil {
 		t.Fatalf("write anchors: %v", err)
 	}
-	return wardend(t, "-trust-anchors", anchors)
+	return wardend(t, append([]string{"-trust-anchors", anchors}, flags...)...)
 }
 
 // wardend runs wardend's own entry point over pipes with the given flags.
@@ -440,7 +440,7 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	if err := os.WriteFile(anchors, b, 0o600); err != nil {
 		t.Fatalf("write anchors: %v", err)
 	}
-	e, err := buildEnforcer(false, anchors, audienceFlags{}, 8, 15*time.Minute, t.Logf)
+	e, err := buildEnforcer(false, anchors, audienceFlags{}, false, 8, 15*time.Minute, t.Logf)
 	if err != nil {
 		t.Fatalf("buildEnforcer: %v", err)
 	}
@@ -449,7 +449,7 @@ func TestMaxTokenLifetimeFlagReachesTheVerifier(t *testing.T) {
 	}
 
 	// "Unlimited" is not one of the values §4.4 offers.
-	if _, err := buildEnforcer(false, anchors, audienceFlags{}, 8, 0, t.Logf); err == nil {
+	if _, err := buildEnforcer(false, anchors, audienceFlags{}, false, 8, 0, t.Logf); err == nil {
 		t.Error("buildEnforcer accepted -max-token-lifetime 0")
 	}
 }
@@ -625,6 +625,38 @@ func TestEnforcingE2EDenies(t *testing.T) {
 	}
 	if deny.Chain.RootJTI == "" || deny.Chain.LeafJTI == "" {
 		t.Errorf("the deny record cannot say which chain produced it: %+v", deny.Chain)
+	}
+}
+
+// TestRequireNonceE2E: with -require-nonce, a PoP without a nonce is refused
+// with -32003 and a nonce in data.nonce, and a new PoP carrying it is served.
+func TestRequireNonceE2E(t *testing.T) {
+	f := aattest.NewLive(t, 3)
+	p := enforcingServer(t, f, "-require-nonce")
+	converse(t, p.c)
+
+	got := p.c.call(t, boundCall(t, f, 20, aattest.Echo, aattest.EchoAllowed))
+	var resp struct {
+		Error *struct {
+			Code int               `json:"code"`
+			Data map[string]string `json:"data"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(got), &resp); err != nil {
+		t.Fatalf("the client did not receive valid JSON-RPC: %v (%s)", err, got)
+	}
+	if resp.Error == nil || resp.Error.Code != proxy.ErrCodeUseNonce || resp.Error.Data["nonce"] == "" {
+		t.Fatalf("response = %s, want -32003 carrying data.nonce", got)
+	}
+
+	f.Nonce = resp.Error.Data["nonce"]
+	if ok := p.c.call(t, boundCall(t, f, 21, aattest.Echo, aattest.EchoAllowed)); !strings.Contains(ok, "echo: hello") {
+		t.Fatalf("the retry carrying the nonce was not served: %s", ok)
+	}
+	p.closeIn()
+	p.wait(t)
+	if !strings.Contains(p.stderr.String(), "nonce policy: require_nonce=true") {
+		t.Errorf("wardend did not log the nonce policy:\n%s", p.stderr.String())
 	}
 }
 

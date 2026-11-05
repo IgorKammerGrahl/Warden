@@ -381,7 +381,7 @@ func TestRPCErrorShape(t *testing.T) {
 	}
 	// -32001 and -32002 are both inside JSON-RPC 2.0's implementation-defined
 	// server-error range, so neither collides with a method-level code.
-	for _, code := range []int{ErrCodeDenied, ErrCodeAuditUnavailable} {
+	for _, code := range []int{ErrCodeDenied, ErrCodeAuditUnavailable, ErrCodeUseNonce} {
 		if code < -32099 || code > -32000 {
 			t.Errorf("code %d is outside the -32099..-32000 reserved range", code)
 		}
@@ -389,6 +389,9 @@ func TestRPCErrorShape(t *testing.T) {
 	if ErrCodeDenied == ErrCodeAuditUnavailable {
 		t.Error("an authorization denial and a broken audit sink share a code; " +
 			"a client cannot tell a policy decision from a full disk")
+	}
+	if ErrCodeUseNonce == ErrCodeDenied || ErrCodeUseNonce == ErrCodeAuditUnavailable {
+		t.Error("the nonce retry shares a code; a client cannot tell the one denial it fixes by retrying")
 	}
 }
 
@@ -608,6 +611,68 @@ func TestEnforcingRelayDenies(t *testing.T) {
 	// The client's version and the log's version agree on the citation.
 	if resp.Error.Data["ref"] != last.Ref {
 		t.Errorf("client saw ref %q, the audit recorded %q", resp.Error.Data["ref"], last.Ref)
+	}
+}
+
+// TestEnforcingRelayNonce is draft-02 step 7h over the wire. A PoP without a
+// nonce is refused with -32003 and a fresh nonce in data.nonce, the retry
+// carrying it is forwarded, and a 7h denial is audited as a DENY like any
+// other. Every other denial keeps -32001 and carries no nonce.
+func TestEnforcingRelayNonce(t *testing.T) {
+	f := aattest.New(t, 3)
+	e := enforcer(f)
+	e.Nonces = &Nonces{}
+	e.Verifier.AcceptNonce = e.Nonces.Accepts
+	r := newRigWith(t, e)
+
+	r.send(t, toolCall(t, `1`, aattest.Read, aattest.Allowed, f.Meta(t, aattest.Read, aattest.Allowed)))
+	type response struct {
+		ID    json.RawMessage `json:"id"`
+		Error *struct {
+			Code int               `json:"code"`
+			Data map[string]string `json:"data"`
+		} `json:"error"`
+	}
+	var first response
+	if err := json.Unmarshal([]byte(waitLines(t, r.clientOut, 1)[0]), &first); err != nil {
+		t.Fatalf("the refusal is not JSON-RPC: %v", err)
+	}
+	if first.Error == nil || first.Error.Code != ErrCodeUseNonce || string(first.ID) != "1" {
+		t.Fatalf("response = %+v, want a -32003 error on id 1", first)
+	}
+	nonce := first.Error.Data["nonce"]
+	if !e.Nonces.Accepts(nonce) || first.Error.Data["ref"] == "" || first.Error.Data["stage"] == "" {
+		t.Fatalf("data = %v, want stage, ref and a nonce this enforcement point accepts", first.Error.Data)
+	}
+
+	// Another denial while a nonce is required: -32001, no nonce.
+	f.Nonce = nonce
+	r.send(t, toolCall(t, `2`, aattest.Read, aattest.OutOfAuthority, f.Meta(t, aattest.Read, aattest.OutOfAuthority)))
+	var second response
+	if err := json.Unmarshal([]byte(waitLines(t, r.clientOut, 2)[1]), &second); err != nil {
+		t.Fatalf("the denial is not JSON-RPC: %v", err)
+	}
+	if second.Error == nil || second.Error.Code != ErrCodeDenied || second.Error.Data["nonce"] != "" {
+		t.Fatalf("response = %+v, want -32001 with no nonce", second)
+	}
+
+	// The retry, a new PoP carrying the nonce, reaches the upstream.
+	req := toolCall(t, `3`, aattest.Read, aattest.Allowed, f.Meta(t, aattest.Read, aattest.Allowed))
+	r.send(t, req)
+	if got := r.forwarded(t); got != strings.TrimSuffix(req, "\n") {
+		t.Fatalf("forwarded %s, want the retry", got)
+	}
+	r.reply(t, `{"jsonrpc":"2.0","id":3,"result":{"content":[]}}`+"\n")
+
+	if err := r.shutdown(t); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	recs := r.records(t)
+	if len(recs) != 3 || recs[0].Decision != audit.DecisionDeny || recs[2].Decision != audit.DecisionPermit {
+		t.Fatalf("records = %+v, want deny, deny, permit", recs)
+	}
+	if last := recs[0].Trace[len(recs[0].Trace)-1]; !strings.Contains(last.Ref, "step 7h") {
+		t.Errorf("the nonce refusal is recorded at %q, want step 7h", last.Ref)
 	}
 }
 

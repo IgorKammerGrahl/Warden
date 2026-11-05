@@ -62,6 +62,12 @@ type Verifier struct {
 	// Audience: without an identifier no aat_aud could pass.
 	RequirePoPAudience bool
 
+	// AcceptNonce, when set, requires every PoP to carry a nonce (step 7h)
+	// and reports whether this enforcement point issued a value and still
+	// accepts it. nil means no nonce is required, and one a PoP carries
+	// anyway is not looked at.
+	AcceptNonce func(string) bool
+
 	// Now overrides the clock, for tests. nil means time.Now.
 	Now func() int64
 }
@@ -251,7 +257,7 @@ func (v *Verifier) VerifyReport(chain []string, tool string, args map[string]any
 		return rep, err
 	}
 
-	// Steps 7c-7g.
+	// Steps 7c-7h.
 	if err := v.checkPoP(pop, leafTok, tool, args, now); err != nil {
 		return rep, err
 	}
@@ -455,7 +461,7 @@ func verifyPoPSignature(compact string, leaf *Token) (*PoP, error) {
 	return pop, nil
 }
 
-// checkPoP is steps 7c to 7g, over a PoP whose signature has verified.
+// checkPoP is steps 7c to 7h, over a PoP whose signature has verified.
 func (v *Verifier) checkPoP(pop *PoP, leaf *Token, tool string, args map[string]any, now int64) error {
 	// 7c. leaf.Claims.JTI comes from a verified token, not from step 2c.
 	if pop.Claims.TokenID != leaf.Claims.JTI {
@@ -497,6 +503,19 @@ func (v *Verifier) checkPoP(pop *PoP, leaf *Token, tool string, args map[string]
 		return core.DenyAt("7g", "§7 step 7g, §5.3",
 			"aat: PoP iat %d is %ds from now %d, outside the ±%ds tolerance",
 			pop.Claims.IssuedAt, delta, now, v.PoPSkew)
+	}
+	// 7h. A nonce is not single-use: every proof may carry one this
+	// enforcement point still accepts. Stopping one proof from being accepted
+	// twice is 7i's job.
+	if v.AcceptNonce != nil {
+		if pop.Claims.Nonce == "" {
+			return core.DenyAt("7h", "draft-02 §8 step 7h, §9.5",
+				"aat: PoP carries no nonce, and this enforcement point requires one")
+		}
+		if !v.AcceptNonce(pop.Claims.Nonce) {
+			return core.DenyAt("7h", "draft-02 §8 step 7h, §9.5",
+				"aat: PoP nonce %q is not one this enforcement point issued and still accepts", pop.Claims.Nonce)
+		}
 	}
 	return nil
 }

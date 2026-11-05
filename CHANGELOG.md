@@ -74,6 +74,24 @@
   At startup wardend logs the policy in effect, for example
   `audience policy: identifier="https://tools.example.com" require_pop_aud=true require_chain_aud=false`.
 
+### Added
+
+- **`-require-nonce`** (draft-02 §9.5, step 7h), off by default. Every PoP
+  must carry a nonce this wardend process issued in the last 10 minutes. A PoP
+  without one, or with one it no longer accepts, is refused with the new
+  JSON-RPC error code **-32003**, whose `data.nonce` is a fresh nonce:
+
+  ```json
+  {"jsonrpc":"2.0","id":7,"error":{"code":-32003,"message":"warden: retry with a new PoP carrying data.nonce","data":{"stage":"verify","ref":"draft-02 §8 step 7h, §9.5","nonce":"<nonce>"}}}
+  ```
+
+  The client signs a new PoP with that value in its `nonce` claim and retries
+  once. A nonce is reused across calls until it expires; it is not single-use.
+  Each process issues its own, so a PoP carrying one is refused by every other
+  wardend, and by this one after a restart. -32003 is used for step 7h alone;
+  every other denial is still -32001, and the audit log records a 7h refusal
+  as a DENY at step 7h. At startup wardend logs `nonce policy: require_nonce=<bool>`.
+
 ### Security
 
 - **Repeated JSON member names** (76e0a76). Previously, in enforcing mode,

@@ -30,6 +30,12 @@ const (
 	// audit sink failed, and §6 makes a guardrail that cannot log refuse to
 	// act. Nothing about the caller's tokens is implicated.
 	ErrCodeAuditUnavailable = -32002
+	// ErrCodeUseNonce is a denial at draft-02 step 7h alone: the PoP carried
+	// no nonce, or one this enforcement point no longer accepts. It is the
+	// one denial a client fixes by retrying, with a new PoP carrying the
+	// error's data.nonce, as DPoP's use_dpop_nonce is (RFC 9449 §9). The
+	// audit records it as the DENY at 7h it is.
+	ErrCodeUseNonce = -32003
 )
 
 // Enforcer is the ARCHITECTURE §3.2 pipeline for one tools/call: bind, verify
@@ -42,6 +48,10 @@ const (
 // it and into a caller that could get it wrong.
 type Enforcer struct {
 	Verifier *aat.Verifier
+
+	// Nonces, when set, is where the nonce in a step 7h denial comes from.
+	// It goes with Verifier.AcceptNonce set to Nonces.Accepts.
+	Nonces *Nonces
 
 	// InvocationConstraints reports whether the §2.4 extension member is
 	// enabled. v1 has no implementation of it, so this is always false and
@@ -405,7 +415,7 @@ func rpcError(id json.RawMessage, code int, message string, data map[string]stri
 		// Fixed key order so the response is byte-stable across runs; the
 		// data object is small and warden-defined, so this is cheaper and
 		// more predictable than a map marshal.
-		for _, k := range []string{"stage", "ref"} {
+		for _, k := range []string{"stage", "ref", "nonce"} {
 			v, ok := data[k]
 			if !ok {
 				continue

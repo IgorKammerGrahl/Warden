@@ -383,9 +383,15 @@ func (p *Proxy) authorize(c *call) bool {
 	// clause of the specification says so, which is what lets a well-behaved
 	// agent adapt; it does not learn the constraint it violated, because the
 	// values in a constraint are the parent's policy and not the child's to
-	// read back out of a denial.
-	p.replyError(c, ErrCodeDenied, "warden: request denied by the authorization policy",
-		map[string]string{"stage": c.dec.stage, "ref": c.dec.ref})
+	// read back out of a denial. A 7h denial adds the nonce to retry with,
+	// which is this enforcement point's to hand out and nobody's policy.
+	data := map[string]string{"stage": c.dec.stage, "ref": c.dec.ref}
+	if c.dec.failedStep == "7h" && p.Enforce.Nonces != nil {
+		data["nonce"] = p.Enforce.Nonces.Issue()
+		p.replyError(c, ErrCodeUseNonce, "warden: retry with a new PoP carrying data.nonce", data)
+	} else {
+		p.replyError(c, ErrCodeDenied, "warden: request denied by the authorization policy", data)
+	}
 	p.emitNoResponse(c)
 	return false
 }

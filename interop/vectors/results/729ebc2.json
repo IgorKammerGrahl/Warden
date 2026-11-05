@@ -981,13 +981,19 @@
     "detail": "aat: PoP aat_aud \"https://evil.example.com\" does not identify this enforcement point \"https://tools.example.com\" (§7 step 7d)"
   },
   "J.6.5": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "7h",
+    "ref": "draft-02 §8 step 7h, §9.5",
+    "detail": "aat: PoP carries no nonce, and this enforcement point requires one (draft-02 §8 step 7h, §9.5)"
   },
   "J.6.6": {
     "verdict": "PERMIT"
   },
   "J.6.7": {
-    "verdict": "PERMIT"
+    "verdict": "DENY",
+    "step": "7h",
+    "ref": "draft-02 §8 step 7h, §9.5",
+    "detail": "aat: PoP nonce \"0f0e0d0c-0b0a-4908-8706-050403020100\" is not one this enforcement point issued and still accepts (draft-02 §8 step 7h, §9.5)"
   },
   "J.6.8": {
     "verdict": "PERMIT"
