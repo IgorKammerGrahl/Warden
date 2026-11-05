@@ -211,40 +211,29 @@ func withType(members string) string {
 	return `{"constraint_type":"range",` + inner + `}`
 }
 
-// TestAllRequiresBacktracking uses a pair where greedy left-to-right matching
-// hits the dead end §4.5 warns about: the first parent clause has two
-// candidates, and taking the obvious one strands the second parent clause.
-func TestAllRequiresBacktracking(t *testing.T) {
-	// parent clauses: one_of[1,2,3] then one_of[1].
-	// derived clauses: exact 1 (subsumes both) then one_of[1,2] (subsumes only
-	// the first). Greedy assigns exact 1 to the first parent clause and fails.
+// TestAllClauseReuse is draft-02 §4.5 all: every parent clause must subsume
+// some derived clause, and one derived clause may serve several (J.15.3,
+// J.15.4). Draft-01 required a one-to-one assignment (NOTES #12).
+func TestAllClauseReuse(t *testing.T) {
 	parent := mustParse(t, `{"constraint_type":"all","constraints":[
-		{"constraint_type":"one_of","values":[1,2,3]},
-		{"constraint_type":"one_of","values":[1]}]}`)
-	derived := mustParse(t, `{"constraint_type":"all","constraints":[
-		{"constraint_type":"exact","value":1},
-		{"constraint_type":"one_of","values":[1,2]}]}`)
-	if !Subsumes(derived, parent) {
-		t.Error("matching must backtrack out of the greedy dead end")
-	}
-
-	// One-to-one, not one-to-many: two parent clauses cannot both lean on the
-	// same derived clause.
-	parent2 := mustParse(t, `{"constraint_type":"all","constraints":[
 		{"constraint_type":"one_of","values":[1,2]},
 		{"constraint_type":"one_of","values":[1,3]}]}`)
-	derived2 := mustParse(t, `{"constraint_type":"all","constraints":[
-		{"constraint_type":"exact","value":1}]}`)
-	if Subsumes(derived2, parent2) {
-		t.Error("one derived clause must not be matched to two parent clauses")
-	}
 
-	// Extra derived clauses only add restrictions and are fine.
-	derived3 := mustParse(t, `{"constraint_type":"all","constraints":[
+	// One derived clause within both parent clauses.
+	if !Subsumes(mustParse(t, `{"constraint_type":"all","constraints":[
+		{"constraint_type":"exact","value":1}]}`), parent) {
+		t.Error("exact 1 is within both parent clauses and must serve both")
+	}
+	// Within one parent clause only: the other subsumes nothing.
+	if Subsumes(mustParse(t, `{"constraint_type":"all","constraints":[
+		{"constraint_type":"exact","value":2}]}`), parent) {
+		t.Error("exact 2 is outside one_of[1,3], which then subsumes no derived clause")
+	}
+	// Extra derived clauses only add restrictions.
+	if !Subsumes(mustParse(t, `{"constraint_type":"all","constraints":[
 		{"constraint_type":"one_of","values":[1,2]},
 		{"constraint_type":"one_of","values":[1,3]},
-		{"constraint_type":"not_one_of","excluded":[9]}]}`)
-	if !Subsumes(derived3, parent2) {
+		{"constraint_type":"not_one_of","excluded":[9]}]}`), parent) {
 		t.Error("unmatched extra derived clauses must be permitted")
 	}
 }

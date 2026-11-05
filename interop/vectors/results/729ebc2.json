@@ -132,16 +132,10 @@
     "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
   },
   "J.15.3": {
-    "verdict": "DENY",
-    "step": "4p4",
-    "ref": "§4.5, §7 step 4p4, I4",
-    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+    "verdict": "PERMIT"
   },
   "J.15.4": {
-    "verdict": "DENY",
-    "step": "4p4",
-    "ref": "§4.5, §7 step 4p4, I4",
-    "detail": "aat: chain[1]: core: tool \"export\" argument \"limit\": child constraint does not subsume the parent's (§4.5, §7 step 4p4, I4)"
+    "verdict": "PERMIT"
   },
   "J.15.5": {
     "verdict": "DENY",

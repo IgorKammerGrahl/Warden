@@ -48,6 +48,22 @@ func TestOptionalAndUnnamedEdges(t *testing.T) {
 	}
 }
 
+// TestSameScopeNormalizesEmptyMaps: {} and {"*": wildcard} are the same
+// constraint map (draft-02 §3.3), so a child that respells one as the other
+// narrowed nothing and is flagged; naming an argument is a narrowing.
+func TestSameScopeNormalizesEmptyMaps(t *testing.T) {
+	tok := func(cm ConstraintMap) *Token {
+		return &Token{MaxDepth: 2, Expires: 100, Caps: &Capabilities{Tools: map[string]ConstraintMap{"t": cm}}}
+	}
+	empty, star := tok(ConstraintMap{}), tok(ConstraintMap{Unnamed: {Type: TypeWildcard}})
+	if !SameScope(star, empty) || !SameScope(empty, star) {
+		t.Error("{} and {\"*\": wildcard} read as different scopes")
+	}
+	if SameScope(tok(ConstraintMap{"a": {Type: TypeWildcard}, Unnamed: {Type: TypeWildcard}}), empty) {
+		t.Error("naming an argument under {} read as the same scope")
+	}
+}
+
 // TestParseCapabilitiesMatchesNamesExactly: "TYPE" and "TOOLS" are unknown
 // members of an authorization_details entry. Read case-insensitively, the
 // first entry passed for an AAT entry and the second granted delete_file.

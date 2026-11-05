@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -203,17 +204,13 @@ func checkURI(s string) error {
 // ["a"] against exact "a" — read as narrowed, so this errs toward NOT flagging.
 // That is the right direction for an anomaly signal: a false flag costs an
 // operator an investigation, a missed one costs nothing, because no invariant
-// was relying on the answer.
+// was relying on the answer. The one spelling it does see through is the
+// empty map, compared as the {"*": wildcard} it is (draft-02 §3.3).
 func SameScope(child, parent *Token) bool {
 	if child.MaxDepth != parent.MaxDepth || child.Expires != parent.Expires {
 		return false
 	}
-	var ct, pt map[string]ConstraintMap
-	if child.Caps != nil {
-		ct = child.Caps.Tools
-	}
-	if parent.Caps != nil {
-		pt = parent.Caps.Tools
-	}
-	return reflect.DeepEqual(ct, pt)
+	return maps.EqualFunc(child.Caps.tools(), parent.Caps.tools(), func(c, p ConstraintMap) bool {
+		return reflect.DeepEqual(c.normalized(), p.normalized())
+	})
 }

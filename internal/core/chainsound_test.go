@@ -60,6 +60,9 @@ func genConstraintMap() *rapid.Generator[ConstraintMap] {
 		cm := make(ConstraintMap, len(args))
 		for _, arg := range args {
 			c := genConstraint(2).Draw(t, "c_"+arg)
+			if rapid.IntRange(0, 3).Draw(t, "wide_"+arg) != 0 {
+				c = genWideAll().Draw(t, "wideall_"+arg)
+			}
 			c.Optional = rapid.IntRange(0, 2).Draw(t, "opt_"+arg) == 0
 			cm[arg] = &c
 		}
@@ -67,6 +70,29 @@ func genConstraintMap() *rapid.Generator[ConstraintMap] {
 			cm[Unnamed] = &Constraint{Type: TypeWildcard}
 		}
 		return cm
+	})
+}
+
+// genWideAll draws an all whose clauses all accept 0..3, so that one derived
+// clause can stand in for several of them (draft-02 §4.5). genConstraintMap
+// uses it for three arguments in four: at that rate a 100-case run sees about
+// ten valid reusing links, and the vacuity check below is not a coin toss.
+func genWideAll() *rapid.Generator[Constraint] {
+	return rapid.Custom(func(t *rapid.T) Constraint {
+		zero, three := 0.0, 3.0
+		wide := []Constraint{
+			{Type: TypeWildcard},
+			{Type: TypeRange, Min: &zero, MinInclusive: true},
+			{Type: TypeRange, Max: &three, MaxInclusive: true},
+			{Type: TypeOneOf, Values: []any{0.0, 1.0, 2.0, 3.0}},
+		}
+		picked := rapid.SliceOfNDistinct(rapid.IntRange(0, len(wide)-1), 2, 3,
+			func(i int) int { return i }).Draw(t, "wide")
+		c := Constraint{Type: TypeAll}
+		for _, i := range picked {
+			c.Clauses = append(c.Clauses, wide[i])
+		}
+		return c
 	})
 }
 
@@ -202,7 +228,7 @@ type invocation struct {
 
 // TestChainAttenuationIsSound is the milestone's second deliverable.
 func TestChainAttenuationIsSound(t *testing.T) {
-	var chains, validChains, permits int
+	var chains, validChains, permits, reuse int
 
 	rapid.Check(t, func(t *rapid.T) {
 		root := genCapabilities().Draw(t, "root")
@@ -215,6 +241,7 @@ func TestChainAttenuationIsSound(t *testing.T) {
 			if err := CheckI4(child, leaf); err != nil {
 				return // not a valid derivation; the property says nothing about it
 			}
+			reuse += clauseReuse(child, leaf)
 			leaf = child
 		}
 		validChains++
@@ -237,8 +264,30 @@ func TestChainAttenuationIsSound(t *testing.T) {
 		t.Fatalf("vacuous: no leaf authorized any drawn invocation over %d chains (%d valid) — "+
 			"the property asserted nothing", chains, validChains)
 	}
-	t.Logf("%d chains drawn, %d valid, %d leaf-authorized invocations checked against the root",
-		chains, validChains, permits)
+	if reuse == 0 {
+		t.Fatalf("vacuous for draft-02 §4.5 all: no valid link reused a derived clause for " +
+			"several parent clauses")
+	}
+	t.Logf("%d chains drawn, %d valid, %d leaf-authorized invocations checked against the root, "+
+		"%d valid all derivations reusing a clause", chains, validChains, permits, reuse)
+}
+
+// clauseReuse counts the all constraints in child that have fewer clauses
+// than the parent all they attenuate. CheckI4 has passed, so every parent
+// clause subsumes some derived clause, and with fewer of them at least one
+// derived clause serves several parent clauses.
+func clauseReuse(child, parent *Capabilities) int {
+	n := 0
+	for tool, cm := range child.tools() {
+		pm := parent.tools()[tool]
+		for arg, c := range cm {
+			if p := pm[arg]; p != nil && p.Type == TypeAll && c.Type == TypeAll &&
+				len(c.Clauses) < len(p.Clauses) {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 func renderCaps(c *Capabilities) string {

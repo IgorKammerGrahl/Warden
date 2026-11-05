@@ -604,7 +604,14 @@ value.
 
 ## 12. §4.5's one-to-one clause assignment for `all` is stricter than soundness needs, and the draft's own repository does not implement it
 
-**Status: reported — no disposition yet.**
+**Status: resolved in draft-02.** -02 §4.5 says "A single derived clause MAY
+satisfy more than one parent clause", gives the existence check this note
+argued for as `check_all_subsumption`, and makes the same containment
+argument and the same `all([wildcard, wildcard])` to `all([exact(5)])`
+example. Vectors J.15.3 and J.15.4 pin it. warden follows -02 since Phase 3
+step 8 of the migration (docs/PLAN-02.md): `allSubsumes` is the existence
+check, and the two `interop/` rows below now agree with tenuo. What follows
+is the draft-01 record.
 
 **What the draft says.** §4.5, in the `all` row (draft-01 lines 1606-1613):
 

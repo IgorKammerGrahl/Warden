@@ -601,55 +601,25 @@ func subsetSubsumes(derived, parent *Constraint, _ int) bool {
 	return subsetOf(derived.Allowed, parent.Allowed)
 }
 
-// allSubsumes implements §4.5 all: every parent clause must be subsumed by a
-// distinct derived clause. Extra derived clauses are permitted — they only add
-// restrictions.
+// allSubsumes implements draft-02 §4.5 all (check_all_subsumption): every
+// parent clause must subsume at least one derived clause. One derived clause
+// may serve several parent clauses: if it is within each of them, every value
+// the derived all accepts passes each. Extra derived clauses only add
+// restrictions. Draft-01 asked for a one-to-one assignment, which needed a
+// matching and rejected sound attenuations (NOTES #12); -02 dropped it.
 //
-// DO NOT "restore conformance" by replacing this with §4.5's pseudocode.
-//
-// §4.5 gives naive backtracking as pseudocode and then, in the next sentence,
-// says implementations MAY use "Hopcroft-Karp or similar maximum matching
-// algorithms". This is Kuhn's augmenting-path matching: "similar", explicitly
-// permitted, and deciding the identical question — does a matching saturating
-// the parent clauses exist — so it returns the same answer for every input.
-//
-// The pseudocode is O(n!) in the clause count, and the clause count is bounded
-// by MAX_TOKEN_SIZE, NOT by MAX_CONSTRAINT_DEPTH. An `all` with two thousand
-// clauses is depth 2 and fits in a 64 KiB token, so the literal version is
-// attacker-reachable: a single derived token stalls the enforcement point.
-// Kuhn's is O(V*E).
-//
-// Greedy matching is the thing §4.5 warns against, and this is not greedy:
-// augment() displaces an earlier assignment when a later parent clause has no
-// other candidate, which is exactly the dead-end recovery the pseudocode's
-// backtracking provides. TestAllRequiresBacktracking pins that behaviour.
+// No search: each pair of nodes, one from each tree, is compared at most once,
+// so the work is bounded by the product of the two trees' sizes, which
+// MAX_TOKEN_SIZE bounds in turn.
 func allSubsumes(derived, parent *Constraint, depth int) bool {
-	// matchOf[i] is the parent clause assigned to derived clause i, or -1.
-	matchOf := make([]int, len(derived.Clauses))
-	for i := range matchOf {
-		matchOf[i] = -1
-	}
 	for p := range parent.Clauses {
-		seen := make([]bool, len(derived.Clauses))
-		if !augment(p, derived.Clauses, parent.Clauses, matchOf, seen, depth) {
+		if !slices.ContainsFunc(derived.Clauses, func(d Constraint) bool {
+			return subsumes(&d, &parent.Clauses[p], depth)
+		}) {
 			return false
 		}
 	}
 	return true
-}
-
-func augment(p int, derived, parent []Constraint, matchOf []int, seen []bool, depth int) bool {
-	for d := range derived {
-		if seen[d] || !subsumes(&derived[d], &parent[p], depth) {
-			continue
-		}
-		seen[d] = true
-		if matchOf[d] == -1 || augment(matchOf[d], derived, parent, matchOf, seen, depth) {
-			matchOf[d] = p
-			return true
-		}
-	}
-	return false
 }
 
 // anySubsumes implements §4.5 any: every derived clause must be subsumed by at

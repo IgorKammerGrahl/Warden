@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -203,6 +204,29 @@ func genAttenuation(parent Constraint) *rapid.Generator[Constraint] {
 			// Anything at all is a candidate attenuation of a wildcard.
 			return genConstraint(3).Draw(t, "under_wildcard")
 		case TypeAll, TypeAny:
+			if parent.Type == TypeAll && len(parent.Clauses) > 0 && rapid.IntRange(0, 2).Draw(t, "collapse") != 0 {
+				// One exact clause standing in for several parent clauses,
+				// which draft-02 §4.5 allows: valid when its value passes
+				// each of them.
+				// The value is aimed: the first candidate every parent clause
+				// accepts. Whether the derivation is valid stays CheckI4's
+				// answer, as with genSatisfying.
+				v := genScalar().Draw(t, "collapse_scalar")
+				for j := range parent.Clauses {
+					cand := genSatisfying(&parent.Clauses[j]).Draw(t, fmt.Sprintf("collapse_cand%d", j))
+					switch cand.(type) {
+					case nil, bool, float64, string:
+					default:
+						continue
+					}
+					if !slices.ContainsFunc(parent.Clauses, func(p Constraint) bool { return !p.Check(cand) }) {
+						v = cand
+						break
+					}
+				}
+				c.Clauses = []Constraint{{Type: TypeExact, Value: v}}
+				return c
+			}
 			for i, clause := range parent.Clauses {
 				if rapid.Bool().Draw(t, fmt.Sprintf("keep%d", i)) {
 					c.Clauses = append(c.Clauses, genAttenuation(clause).Draw(t, fmt.Sprintf("clause%d", i)))

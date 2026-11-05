@@ -41,7 +41,7 @@ var categoryWhy = map[string]string{
 	catProbe:    "asserts the argument mapping; a wrong verdict here voids the run",
 	catNoWit:    "§4.5 declares no rule; warden rejects by absence. no witness distinguishes the two",
 	catRange:    "inclusivity at an equal bound and missing bounds, where the natural reading is wrong",
-	catAll:      "§4.5's one-to-one clause assignment, including a greedy dead-end",
+	catAll:      "§4.5's all rule: draft-01 required a one-to-one clause assignment, draft-02 lets one derived clause serve several",
 	catNotOneOf: "the one cross-type pair §4.5 invalidates in prose",
 	catControl:  "rules §4.5 states plainly. reported separately so agreement is not carried by easy rows",
 }
@@ -49,10 +49,9 @@ var categoryWhy = map[string]string{
 // categoryNote is appended under a category's table where the raw verdicts
 // would otherwise be read as stronger evidence than they are.
 var categoryNote = map[string]string{
-	catAll: "`all-greedy-dead-end` agrees for a different reason on each side: " +
-		"warden needs an augmenting path to find the matching, while tenuo has no " +
-		"one-to-one requirement to dead-end against. Agreement on that row is not " +
-		"evidence of matching parity; the two reuse rows are what separates them.",
+	catAll: "Under draft-01 warden enforced the one-to-one assignment and denied the two " +
+		"reuse rows, the only rows on which it differed from tenuo (NOTES #12). Draft-02 " +
+		"§4.5 drops the assignment, and warden decides them as tenuo does.",
 }
 
 func corpus() []Case {
@@ -206,7 +205,7 @@ func corpus() []Case {
 		// ---- all matching ----------------------------------------------------
 		{
 			ID: "all-clause-reuse-two-parents-one-derived", Category: catAll,
-			Why:     "§4.5: a single derived clause MUST NOT satisfy more than one parent clause",
+			Why:     "draft-02 §4.5: a single derived clause MAY satisfy more than one parent clause (draft-01: MUST NOT)",
 			Parent:  j(`{"constraint_type":"all","constraints":[{"constraint_type":"range","min":0,"max":100},{"constraint_type":"range","min":0,"max":50}]}`),
 			Derived: j(`{"constraint_type":"all","constraints":[{"constraint_type":"range","min":0,"max":10}]}`),
 		},
@@ -218,7 +217,7 @@ func corpus() []Case {
 		},
 		{
 			ID: "all-greedy-dead-end", Category: catAll,
-			Why:     "greedy assignment strands parent one_of[1]; only backtracking finds the matching",
+			Why:     "a greedy draft-01 assignment strands parent one_of[1]; draft-02 has no assignment to strand",
 			Parent:  j(`{"constraint_type":"all","constraints":[{"constraint_type":"one_of","values":[1,2,3]},{"constraint_type":"one_of","values":[1]}]}`),
 			Derived: j(`{"constraint_type":"all","constraints":[{"constraint_type":"exact","value":1},{"constraint_type":"one_of","values":[1,2]}]}`),
 		},
