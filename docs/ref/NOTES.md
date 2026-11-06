@@ -402,7 +402,13 @@ cost here is configuration, not correctness.
 
 ## 9. §8.5's replay MUST is conditioned on a fact the protocol never carries
 
-**Status: open observation.**
+**Status: resolved in draft-02.** -02 §7.3 keeps the MUST for tools with
+side effects and settles who knows which tools those are: "The enforcement
+point determines which of its tools have side effects; tokens do not carry
+this." Step 7i is the check-and-record. warden tracks the PoP `jti` for every
+tool, in memory and per instance, since Phase 3 step 6 of the migration
+(docs/PLAN-02.md), so the classification never has to be made. What follows
+is the draft-01 record.
 
 **What the draft says.** §8.5 is unusually direct. The timestamp window gives
 "probabilistic replay resistance and is appropriate only for idempotent,
@@ -508,7 +514,11 @@ is where the rest of revocation already lives.
 
 ## 11. §3.3 defers optional arguments to extension types that cannot express them
 
-**Status: accepted by the draft author — to be addressed in -02.**
+**Status: resolved in draft-02.** -02 §3.3: "A top-level entry in a
+constraint map MAY carry the member `optional` with the boolean value
+`true`", with the reserved `"*"` key for unnamed arguments and §4.5's key
+rules for how both attenuate. warden implements them since Phase 3 step 7 of
+the migration (docs/PLAN-02.md). What follows is the draft-01 record.
 
 **Where.** §3.3 closed-world mode, §7 step 6b, and the extension constraint
 type registry in §3.5 / §10.3.

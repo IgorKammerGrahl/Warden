@@ -8,15 +8,16 @@ to the state, the order, a decision or an open item.
 
 | | |
 |---|---|
+| Status | **Paused on 2026-11-06 for a few weeks.** Nothing in progress, nothing uncommitted. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
 | Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
 | Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | the `all` commit (Phase 3 step 8); the next commit records its hash |
+| Last code commit | `6ea92dd` (Phase 3 step 8, `all`) |
 | Baseline | by verdict **229 PASS / 0 FAIL**; by verdict and step **223 PASS**, 0 verdict FAIL, 6 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
-| Next | Phase 3 step 9, the relaxations no vector shows (G3 numbers in unrecognized claims, G2 UUID case, G8 `iat <= 0`). It waits on the model and effort for it |
+| Next | Phase 3 step 9, the relaxations no vector shows: G3 (numbers in unrecognized claims and headers), G2 (UUID case), G8 (`iat <= 0`). The `1e400` case of G3 waits on the author (FINDINGS G3d); the rest does not. Ask for the model and effort first |
 
 To check the state:
 
@@ -57,6 +58,10 @@ reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 
 Item 9 below. Every vector now agrees on the verdict; the 6 step-only FAILs are item 11. Steps 6 to 8 are complete; see "Done".
 
+G3's `1e400` in an unrecognized claim has no verdict in the text (FINDINGS G3d: DENY if claims are parsed as I-JSON, PERMIT if only the members the algorithm reads must be representable). Do the rest of G3, G2 and G8 without it, and add that case once the author picks a reading; if the answer has not come by then, stop and ask.
+
+On resuming: re-clone tenuo at `729ebc2` for the draft text (see "Draft text"), run the three checks under "To check the state", and expect the baseline above.
+
 ## Phase 3: commit order
 
 Groups run in this order: false PERMITs, then false DENYs, then step-only divergences, then the rest. The number in parentheses is the step's number in the plan approved first.
@@ -68,16 +73,16 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 3. Done (`08f7365`). PoP: `aat_hash`, `aat_aud`, admissible `hta`, no JCS requirement, 7a-7b ahead of 6, and the case-variant test from the checklist.
 4. Done (`05ae18a`). Constraint well-formedness at 3n/4o.
 5. Done (`be3835d`). Chain `aud` (6c).
-6. Done (`f5cba18`, `6a95c06`, the clients commit). (11) Step 7h nonce and step 7i `jti` check-and-record, warden's clients and the eval case. J.6.5, J.6.7 and J.20.10 agree.
+6. Done (`f5cba18`, `6a95c06`, `7766455`). (11) Step 7h nonce and step 7i `jti` check-and-record, warden's clients and the eval case. J.6.5, J.6.7 and J.20.10 agree.
 
 **False DENYs**
 
 7. Done (`6d27d0b`). (7) `optional`, the reserved `"*"`, and an empty map treated as `{"*": wildcard}`. This touches parsing, 6b and I4 p2-p4. At `729ebc2`, `"*"` is excluded from the omitted-key rule. Well-formedness here: `optional` is a boolean only on a top-level constraint-map entry, and a `"*"` entry is a `wildcard` with no `optional`.
    - False DENYs: J.22.1, J.22.2, J.22.4, J.22.7, J.22.10, J.22.13, J.22.17, J.22.20, J.22.21.
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
-8. Done (the `all` commit). (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4 (agree).
+8. Done (`6ea92dd`). (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4 (agree).
 9. (3, 12) Relaxations where Warden is stricter than -02 and no vector shows it:
-   - Numbers in unrecognized claims and headers (G3). `jcs.CheckDuplicates` replaces `Canonicalize` as the duplicate check, admissibility applies only where -02 puts it, `1e400` in an unknown claim gets a test, and ADR 0002 is revised.
+   - Numbers in unrecognized claims and headers (G3). `jcs.CheckDuplicates` replaces `Canonicalize` as the duplicate check, admissibility applies only where -02 puts it, `1e400` in an unknown claim gets a test once the author settles its verdict (FINDINGS G3d), and ADR 0002 is revised.
    - UUID case (G2).
    - `iat <= 0` (G8).
 
@@ -97,6 +102,8 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 
 ## Before merging into `main`
 
+- Phase 3 (steps 9 to 17) and Phase 5 complete.
+- Run `go run ./interop` (it builds tenuo's Rust shim in `interop/shim/` with cargo) so `interop/results/verdicts.md` reflects -02: it still shows the two `all` reuse rows as DIFFERS.
 - Run `shakedown2` against a real server, once more with `-require-nonce` (its client retries once on -32003); until then it has only run against the eval's test server.
 
 ## Phase 5
@@ -139,9 +146,9 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `be3835d` | Phase 3 step 5: step 6c, every `aud` in the chain must identify the enforcement point; `-require-chain-audience` (CHANGELOG, Breaking changes). J.6.9, J.6.10, J.6.11 and J.27.5 agree. The false-PERMIT block is complete apart from step 6 |
 | `feat/draft-02` | `f5cba18` | Phase 3 step 6, first commit: step 7h. `Verifier.AcceptNonce`; `proxy.Nonces` (two slots, 10 minutes, per process); a 7h denial is -32003 with `data.nonce`; `-require-nonce` (CHANGELOG, Added); the runner maps the `nonce` policy. J.6.5 and J.6.7 agree |
 | `feat/draft-02` | `6a95c06` | Phase 3 step 6, second commit: step 7i. `proxy.JTICache`, checked and recorded atomically as the last step of `Enforcer.Decide`, after the extension gate; wardend always on, for every tool (CHANGELOG, Breaking changes, with the decided text); the runner maps `track_pop_jti` and checks `replay_state`. The eval case `pop-replay-within-skew` now expects deny at 7i, and its latency cases sign a new PoP per call. J.20.10 agrees; J.20.9 and J.20.11 end at their `replay_state.after` |
-| `feat/draft-02` | `7766455` | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with the nonce commit). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
+| `feat/draft-02` | `7766455` | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with `f5cba18`). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
 | `feat/draft-02` | `6d27d0b` | Phase 3 step 7: `optional` (a boolean, on a top-level constraint-map entry only) and the reserved `"*"` (a `wildcard` with no `optional`), refused otherwise at 3n/4o; an empty map is `{"*": wildcard}`. 6b checks each argument against its named constraint or the map's `"*"`, then refuses a required argument that is absent; an argument literally named `"*"` is unnamed. 4p2-4p4 follow draft-02 §4.5's key rules over both normalized maps. The chain soundness property now draws optional keys, `"*"` and unnamed arguments, and catches a child that drops an optional key while keeping `"*"`, or relaxes a required one. J.22.1-J.22.23 and J.19.15 agree |
-| `feat/draft-02` | the `all` commit | Phase 3 step 8: `allSubsumes` is draft-02's `check_all_subsumption`, every parent clause subsuming some derived clause, so one derived clause may serve several; the one-to-one matching of -01 is gone (NOTES #12, now resolved). `SameScope` compares normalized maps. The chain soundness property draws `all` constraints whose clauses overlap and collapses them to one `exact`, about ten valid reusing links per 100-case run, and fails as vacuous on none; disabling the rule, or checking one parent clause instead of all, is reported as an authority leak. J.15.3 and J.15.4 agree: every vector agrees on the verdict |
+| `feat/draft-02` | `6ea92dd` | Phase 3 step 8: `allSubsumes` is draft-02's `check_all_subsumption`, every parent clause subsuming some derived clause, so one derived clause may serve several; the one-to-one matching of -01 is gone (NOTES #12, now resolved). `SameScope` compares normalized maps. The chain soundness property draws `all` constraints whose clauses overlap and collapses them to one `exact`, about ten valid reusing links per 100-case run, and fails as vacuous on none; disabling the rule, or checking one parent clause instead of all, is reported as an authority leak. J.15.3 and J.15.4 agree: every vector agrees on the verdict |
 
 ## Phase 2 notes
 
