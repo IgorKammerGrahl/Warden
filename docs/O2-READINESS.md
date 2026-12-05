@@ -1,5 +1,7 @@
 # -02 readiness: NOTES #7 and #11
 
+> **Superseded (2026-12-05).** This is the record from before -02 was published. For what -02 says, see [`O2-MIGRATION.md`](O2-MIGRATION.md); for the work, see [`PLAN-02.md`](PLAN-02.md).
+
 **Status: assessment only. No code changed, and none should change until the
 -02 draft text exists.** The author's reply settles the direction and not the
 wording, and the difference between "validate the original number token" and
