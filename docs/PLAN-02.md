@@ -15,9 +15,9 @@ to the state, the order, a decision or an open item.
 | Draft text | vendored: `docs/ref/draft-niyikiza-oauth-attenuating-agent-tokens-02.txt`, the published -02 (algorithm in Section 8). It is byte-identical to the `.txt` tenuo posted, and the `.md` at `729ebc2` says the same apart from rendering (`docs/O2-MIGRATION.md` §1) |
 | Branch | `feat/draft-02`, published on `origin` (first pushed 2026-12-05 at `7ab662b`). No history rewriting and no force-push from here on. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
-| Last code commit | `6ea92dd` (Phase 3 step 8, `all`) |
+| Last code commit | `c01ad60` (step 16, `determinism/` tests only); `6ea92dd` before it (Phase 3 step 8, `all`) |
 | Baseline | by verdict **229 PASS / 0 FAIL**; by verdict and step **223 PASS**, 0 verdict FAIL, 6 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
-| Next | Phase 3 step 9, the relaxations no vector shows: G3 (numbers in unrecognized claims and headers), G2 (UUID case), G8 (`iat <= 0`). The `1e400` case of G3 waits on the author (FINDINGS G3d); the rest does not. Ask for the model and effort first |
+| Next | Phase 3 step 9, the relaxations no vector shows: G3 (numbers in unrecognized claims and headers), G2 (UUID case), G8 (`iat <= 0`). G3 first, on the decisions recorded under "Decisions already taken"; its `1e400` case keeps today's DENY pending the author (FINDINGS G3d). Ask for the model and effort first |
 
 To check the state:
 
@@ -53,12 +53,24 @@ reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 - **Nonce delivery over MCP, option (a)** (step 6, 7h). A 7h denial answers JSON-RPC **-32003** (DPoP's `use_dpop_nonce` is a distinct error too) with `data.nonce`; every other denial stays -32001, and the audit records the 7h DENY. `-require-nonce`, off by default, all tools, independent of `-audience`. Nonces are per process: two slots (current, previous), each accepted for 10 minutes after issue, a new one minted lazily on a 7h denial once the current one is past half of that, no flag; `crypto/rand` (`rand.Text`, 128 bits), compared with `crypto/subtle`. A nonce is not single-use; 7i stops a proof being accepted twice. The nonce claim is read only by 7h: one that is not a string is no nonce, and where none is required it is not looked at (7c lists the claims whose types it checks, and nonce is not one). Warden's own clients (demo, eval, aattest, the shakedown2 client) retry once on -32003, and the eval gains a case: one PoP presented to two wardend instances with `-require-nonce`, the second denies at 7h.
 - **Structured step**: every DENY carries its draft-02 step as data (`core.Denial.Step`, `core.StepOf`), set by the check that knows it or, where only the token's position decides it, by the chain verifier.
 - **Parser differentials** found in the published version were fixed on `main`, not on this branch: repeated member names refused where warden decides, and exact member-name matching (`internal/exactjson`).
+- **Admissibility (step 9, G3)** is part of constraint well-formedness (draft-02 §3.4), checked at 3n/4o and nowhere else in a token:
+  - `jcs.CheckNumbers` runs over the raw bytes of each top-level entry of the AAT entry's constraint maps, before the entry is decoded, through a literal-check parameter on `core.ParseCapabilities`. A nil checker panics, with a test. `aat` passes `jcs.CheckNumbers`.
+  - Entries of other types are not scanned (G4).
+  - `aat.Parse` drops its whole-payload `CheckNumbers` scan, and only that. `jcs.Canonicalize` stays in all three parsers (`aat.Parse`, `ParsePoP`, `jws.Parse`), for duplicate members, invalid UTF-8, lone surrogates and non-finite numbers, not for its output; a comment in `aat.Parse` says so.
+  - Unchanged: `Mint`'s scan of the whole claim set and `Deriver`'s scan of the entry (issuance), 6b on the arguments, 7f on `hta`.
+  - Tests: an exact `9007199254740993` nested in `all` → `any` → `exact` is refused at 3n (root) and 4o (derived), with that step. G3 (a), (b) and (c) are PERMIT.
+  - G3d (`1e400` in an unrecognized claim, a header parameter or a PoP claim) keeps today's DENY. Warden holds reading (i) of FINDINGS G3d pending the author. A characterization test, named as awaiting the author, pins it and names `Canonicalize` as what refuses. If a refactor flips it, that is a bug, not a decision.
+  - Before the scan goes, everything it enforced incidentally is inventoried in the commit message. Whatever relied on it gets its own raw-byte check first, in a separate commit, with a test that fails without it. `exp` `1e9`, `iat` `1.0` and `del_depth` `2.0` get regression tests.
+  - `iat`, `exp`, `del_depth` and `del_max_depth` at `9007199254740993` are pinned at their measured results. A verdict change there is acceptable under -02 (admissibility covers arguments and constraint values only); the commit message says so with the reason, and it is not "fixed" back.
+  - ADR 0002 is revised in the same series: its scope, the §5.2 miscitation, "-02 does not exist", and "determinism stays red".
+  - The c01ad60 mutation check is re-run against the final code: the 10 scan-dependent `determinism/` cases must be refused at 3n/4o by the constraint-map check, and fail without it.
+  - `feat/draft-02` is pushed once G3 is committed, not before. G2 and G8 follow as separate commits, after the inventory has been shown.
 
 ## Next: Phase 3 step 9
 
 Item 9 below. Every vector now agrees on the verdict; the 6 step-only FAILs are items 10 (J.25.3-J.25.5) and 11 (J.14.b, J.21.20, J.24.2). Steps 6 to 8 are complete; see "Done".
 
-G3's `1e400` in an unrecognized claim has no verdict in the text (FINDINGS G3d: DENY if claims are parsed as I-JSON, PERMIT if only the members the algorithm reads must be representable). Do the rest of G3, G2 and G8 without it, and add that case once the author picks a reading; if the answer has not come by then, stop and ask.
+G3's `1e400` in an unrecognized claim has no verdict in the text (FINDINGS G3d: DENY if claims are parsed as I-JSON, PERMIT if only the members the algorithm reads must be representable). Warden keeps today's DENY, reading (i), under a characterization test until the author picks a reading; the rest of G3, then G2 and G8, go ahead.
 
 On resuming: read the draft text in `docs/ref/` (see "Draft text"), run the three checks under "To check the state", and expect the baseline above.
 
@@ -82,7 +94,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
 8. Done (`6ea92dd`). (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4 (agree).
 9. (3, 12) Relaxations where Warden is stricter than -02 and no vector shows it:
-   - Numbers in unrecognized claims and headers (G3). `jcs.CheckDuplicates` replaces `Canonicalize` as the duplicate check, admissibility applies only where -02 puts it, `1e400` in an unknown claim gets a test once the author settles its verdict (FINDINGS G3d), and ADR 0002 is revised.
+   - Numbers in unrecognized claims and headers (G3). Admissibility applies only where -02 puts it, at 3n/4o over the constraint maps; `Canonicalize` stays as the duplicate, UTF-8, surrogate and non-finite check; `1e400` outside constraints keeps today's DENY under a characterization test (FINDINGS G3d); and ADR 0002 is revised. See "Decisions already taken".
    - UUID case (G2).
    - `iat <= 0` (G8).
 
@@ -149,6 +161,8 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `7766455` | Phase 3 step 6, third commit: the demo, the eval and shakedown2 retry once on -32003 with a new PoP carrying `data.nonce` (`aattest.Fixture.Nonce` came with `f5cba18`). The demo's enforcer requires a nonce, so `go run ./demo` runs the retry; shakedown2 gains `-require-nonce`. The eval's `nonce-bound-pop-at-another-instance`: a PoP accepted by one wardend under its nonce is denied by a second at 7h. Eval 85/85 |
 | `feat/draft-02` | `6d27d0b` | Phase 3 step 7: `optional` (a boolean, on a top-level constraint-map entry only) and the reserved `"*"` (a `wildcard` with no `optional`), refused otherwise at 3n/4o; an empty map is `{"*": wildcard}`. 6b checks each argument against its named constraint or the map's `"*"`, then refuses a required argument that is absent; an argument literally named `"*"` is unnamed. 4p2-4p4 follow draft-02 §4.5's key rules over both normalized maps. The chain soundness property now draws optional keys, `"*"` and unnamed arguments, and catches a child that drops an optional key while keeping `"*"`, or relaxes a required one. J.22.1-J.22.23 and J.19.15 agree |
 | `feat/draft-02` | `6ea92dd` | Phase 3 step 8: `allSubsumes` is draft-02's `check_all_subsumption`, every parent clause subsuming some derived clause, so one derived clause may serve several; the one-to-one matching of -01 is gone (NOTES #12, now resolved). `SameScope` compares normalized maps. The chain soundness property draws `all` constraints whose clauses overlap and collapses them to one `exact`, about ten valid reusing links per 100-case run, and fails as vacuous on none; disabling the rule, or checking one parent clause instead of all, is reported as an authority leak. J.15.3 and J.15.4 agree: every vector agrees on the verdict |
+| `feat/draft-02` | `fd31d80`, `6be5d57`, `60f9d9b`, `7ab662b`, `aaeacb7` | The published -02 vendored with `docs/O2-MIGRATION.md`; PLAN-02's Draft text, Pinned and Branch rows; O2-READINESS superseded; NOTES #3, #4 and #7 resolved in draft-02 |
+| `feat/draft-02` | `c01ad60` | Phase 3 step 16, ahead of step 9: `determinism/` asserts that each diverging input is refused at 3n/4o (`1e400` at 3b/4b). `go test ./...` fully green |
 
 ## Phase 2 notes
 
