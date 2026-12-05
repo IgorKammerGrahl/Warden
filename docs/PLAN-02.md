@@ -8,7 +8,7 @@ to the state, the order, a decision or an open item.
 
 | | |
 |---|---|
-| Status | **Paused on 2026-11-06 for a few weeks.** Nothing in progress, nothing uncommitted. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
+| Status | **Resumed on 2026-12-05.** Step 16 is done, ahead of step 9; step 9 is next, G3 first. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors. tenuo `main` at `f5948978` carries the same suite, byte for byte (checked 2026-12-05, recorded in `interop/vectors/testdata/README.md`) |
 | Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
@@ -22,7 +22,7 @@ to the state, the order, a decision or an open item.
 To check the state:
 
 ```
-go test ./...                    # green except determinism/ (2 expected failures, until step 16)
+go test ./...                    # green
 go run ./interop/vectors [-v]    # both summaries; writes interop/vectors/results/729ebc2.json
 go run ./eval -n 5 -out <tmpdir> # 85/85 ok
 ```
@@ -37,7 +37,7 @@ reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 
 ## Rules
 
-- Every commit: `go test ./...` green (apart from `determinism/` until step 16), `go run ./interop/vectors` run with its results file updated, and the eval at 85/85.
+- Every commit: `go test ./...` green, `go run ./interop/vectors` run with its results file updated, and the eval at 85/85.
 - The ratchet: `interop/vectors/ratchet.json` lists every vector that agrees with the suite, on verdict and on verdict and step, and `TestRatchet` fails if a listed vector stops agreeing. A commit that makes vectors agree adds their IDs to the lists in the same commit; the test logs each one it finds unlisted.
 - A disagreement that is a Warden bug gets fixed. One where the vector contradicts the draft, or the text is ambiguous, goes to `FINDINGS-02.md`, never into Warden to make it pass, and the maintainer is told before work goes on.
 - Stop and ask if a ratchet ID stops passing, if a design decision comes up that this plan does not cover, or if the spec is ambiguous.
@@ -97,7 +97,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 13. (12) `MaxDelegationDepth` >= 8; rename `MaxStackSize` to `MaxChainSize`.
 14. **Report to the author (Phase 4)**, then run `compare_results.py --steps` and triage the step divergences with the same criterion.
 15. (13) Proxy: `_meta["dev.warden/presentation"]` carries the §7.4 object. Unknown members are ignored, which is a MUST at `729ebc2`. The old keys go, and `SpecVersion` becomes -02.
-16. (14) `determinism/`: the expected failures become assertions that the admissibility gate refuses each case.
+16. Done, ahead of step 9. (14) `determinism/`: each input on which binary64 and exact arithmetic disagree is now an assertion that the verifier refuses a token carrying it, at 3n as a root and at 4o as a derived token, before any predicate runs. The one exception is `1e400`, which is refused at 3b/4b because `jcs.Canonicalize` rejects it while the claims are parsed (reading (i) of FINDINGS G3d). The controls must still agree. Removing `aat.Parse`'s admissibility scan makes the 10 cases that depend on it fail at 7a (checked with an overlay), so they guard step 9's narrowing.
 17. (15) Citations renumbered -01 → -02 (§7 → §8, §5 → §7, ...), as the last commit.
 
 ## Before merging into `main`
