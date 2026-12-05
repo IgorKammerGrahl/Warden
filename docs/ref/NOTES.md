@@ -23,6 +23,7 @@ nothing else:
 
 | status | means |
 |---|---|
+| **resolved in draft-02** | the published -02 settles it. The status line quotes [the vendored -02](draft-niyikiza-oauth-attenuating-agent-tokens-02.txt) and says what warden does now; the rest of the entry is the draft-01 record |
 | **accepted by the draft author** | reported, and the author has said it will be addressed in -02 |
 | **reported** | raised with the author; no disposition yet |
 | **open observation** | not reported. Found while implementing, written up, not sent to anyone |
@@ -263,7 +264,23 @@ that only the PoP stops them.
 
 ## 7. RFC 8785 collapses integers a tool can still act on, and §7 step 7f inherits it
 
-**Status: accepted by the draft author — to be addressed in -02.**
+**Status: resolved in draft-02.** -02 §3.4 defines the rule: "A JSON number
+is admissible when the JCS serialization of its double-precision value denotes
+the same mathematical value as the input number", "Arguments and constraint
+values MUST contain only admissible numbers", and "A parser or protocol binding
+MUST preserve the exact mathematical value until this check is complete". §8
+applies it to constraint values through well-formedness (steps 3n and 4o), to
+"every number in args, as written in the invocation" (6b), and to "every number
+in pop_jwt.hta, as written in the PoP JWT" (7f). Of the two fixes offered under
+"Worth raising" below, -02 takes the first family, and enforcement points are
+not asked to forward the canonical form. Values that need more precision "are
+carried as strings", and a `range` bound must be an admissible number, so there
+is no string form of `range`. warden denies at all three steps (vectors J.8.7,
+J.8.9, J.8.14, J.20.17 and J.8.20). It is still stricter than -02 in one
+respect: it checks the whole payload, unrecognized claims included, and that
+check is narrowed in Phase 3 step 9 of the migration (docs/PLAN-02.md;
+FINDINGS-02 G3). The answers to the four questions put to the author are in
+docs/O2-MIGRATION.md §3. What follows is the draft-01 record.
 
 **What the draft says.** §5.2 defines `hta` as the invocation's argument map and
 §7 step 7f binds the invocation to the PoP by comparing canonical forms:
