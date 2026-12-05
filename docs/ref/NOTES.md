@@ -119,7 +119,14 @@ composite types and both positions would close it.
 
 ## 3. Unrecognized *members* inside a constraint object are unlegislated
 
-**Status: open observation.**
+**Status: resolved in draft-02.** -02 §3.4 makes it a well-formedness rule. A
+constraint is well-formed when "it has no members other than constraint_type,
+optional, and the members its type defines (the table above, or the type's
+registration for an extension type)", and "Enforcement points MUST reject a
+token containing a constraint that is not well-formed (Section 8, steps 3n and
+4o)". That is the deny reading, which warden already took under -01. Vector
+J.21.12 (a `range` with an undefined member) pins it at 3n, and warden agrees
+on both verdict and step. What follows is the draft-01 record.
 
 **Where.** §3.4: "Enforcement points MUST deny authorization if they encounter
 a `constraint_type` they do not recognize (fail-closed behavior)", immediately
@@ -152,7 +159,17 @@ specifically; it should also say what to do with members.
 
 ## 4. A `range` whose bounds cross is not addressed
 
-**Status: open observation.**
+**Status: resolved in draft-02.** -02 §3.4 makes it a well-formedness rule: a
+constraint is well-formed only if, "in a range, min and max are numbers, min is
+not greater than max", and "Enforcement points MUST reject a token containing a
+constraint that is not well-formed (Section 8, steps 3n and 4o)". Crossed bounds
+are therefore refused, not accepted as an empty range. That is the opposite of
+what warden did under -01, and warden has refused them at 3n and 4o since Phase
+3 step 4 of the migration (docs/PLAN-02.md, `05ae18a`). Vector J.8.6 pins it,
+and warden agrees on both verdict and step. -02 still allows one kind of empty
+range: equal bounds with an exclusive flag. For that case the §4.5 point in the
+second paragraph below stands as -01 left it, because -02's §4.5 `range` rule
+has the same wording as -01's. What follows is the draft-01 record.
 
 **Where.** §3.4 Table 2, `range`: "Argument MUST be a number satisfying the
 specified bounds. Both bounds are optional."
