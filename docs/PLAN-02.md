@@ -10,9 +10,9 @@ to the state, the order, a decision or an open item.
 |---|---|
 | Status | **Paused on 2026-11-06 for a few weeks.** Nothing in progress, nothing uncommitted. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
-| Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors |
+| Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors. tenuo `main` at `f5948978` carries the same suite, byte for byte (checked 2026-12-05, recorded in `interop/vectors/testdata/README.md`) |
 | Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
-| Draft text | not vendored: clone https://github.com/tenuo-ai/tenuo, check out `729ebc2`, read `ietf/draft-niyikiza-oauth-attenuating-agent-tokens-02.md` (algorithm in Section 8) |
+| Draft text | vendored: `docs/ref/draft-niyikiza-oauth-attenuating-agent-tokens-02.txt`, the published -02 (algorithm in Section 8). It is byte-identical to the `.txt` tenuo posted, and the `.md` at `729ebc2` says the same apart from rendering (`docs/O2-MIGRATION.md` §1) |
 | Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
 | Last code commit | `6ea92dd` (Phase 3 step 8, `all`) |
@@ -60,7 +60,7 @@ Item 9 below. Every vector now agrees on the verdict; the 6 step-only FAILs are 
 
 G3's `1e400` in an unrecognized claim has no verdict in the text (FINDINGS G3d: DENY if claims are parsed as I-JSON, PERMIT if only the members the algorithm reads must be representable). Do the rest of G3, G2 and G8 without it, and add that case once the author picks a reading; if the answer has not come by then, stop and ask.
 
-On resuming: re-clone tenuo at `729ebc2` for the draft text (see "Draft text"), run the three checks under "To check the state", and expect the baseline above.
+On resuming: read the draft text in `docs/ref/` (see "Draft text"), run the three checks under "To check the state", and expect the baseline above.
 
 ## Phase 3: commit order
 
