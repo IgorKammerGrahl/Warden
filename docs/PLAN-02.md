@@ -94,7 +94,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
 8. Done (`6ea92dd`). (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4 (agree).
 9. (3, 12) Relaxations where Warden is stricter than -02 and no vector shows it:
-   - Done. Numbers in unrecognized claims and headers (G3). Admissibility applies only where -02 puts it, at 3n/4o over the constraint maps; `Canonicalize` stays as the duplicate, UTF-8, surrogate and non-finite check; `1e400` outside constraints keeps the DENY under a characterization test (FINDINGS G3d). See "Decisions already taken". ADR 0002's revision is the commit after the code. J.8.9 still agrees at 3n; its detail now names the tool and argument.
+   - Done. Numbers in unrecognized claims and headers (G3). Admissibility applies only where -02 puts it, at 3n/4o over the constraint maps; `Canonicalize` stays as the duplicate, UTF-8, surrogate and non-finite check; `1e400` outside constraints keeps the DENY under a characterization test (FINDINGS G3d). See "Decisions already taken" and "Done"; ADR 0002 is revised. J.8.9 still agrees at 3n; its detail now names the tool and argument.
    - UUID case (G2).
    - `iat <= 0` (G8).
 
@@ -163,6 +163,10 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
 | `feat/draft-02` | `6ea92dd` | Phase 3 step 8: `allSubsumes` is draft-02's `check_all_subsumption`, every parent clause subsuming some derived clause, so one derived clause may serve several; the one-to-one matching of -01 is gone (NOTES #12, now resolved). `SameScope` compares normalized maps. The chain soundness property draws `all` constraints whose clauses overlap and collapses them to one `exact`, about ten valid reusing links per 100-case run, and fails as vacuous on none; disabling the rule, or checking one parent clause instead of all, is reported as an authority leak. J.15.3 and J.15.4 agree: every vector agrees on the verdict |
 | `feat/draft-02` | `fd31d80`, `6be5d57`, `60f9d9b`, `7ab662b`, `aaeacb7` | The published -02 vendored with `docs/O2-MIGRATION.md`; PLAN-02's Draft text, Pinned and Branch rows; O2-READINESS superseded; NOTES #3, #4 and #7 resolved in draft-02 |
 | `feat/draft-02` | `c01ad60` | Phase 3 step 16, ahead of step 9: `determinism/` asserts that each diverging input is refused at 3n/4o (`1e400` at 3b/4b). `go test ./...` fully green |
+| `feat/draft-02` | `2018928` | Step 9's G3 decisions recorded under "Decisions already taken", before any code |
+| `feat/draft-02` | `05dc17d` | Characterization tests ahead of G3 (`internal/aat/admissibility_test.go`): integer claims with a fraction or exponent (refused by the typed decode, independent of the scan), integer claims at 2^53 + 1, numbers outside constraint values, G3d's `1e400`, and a nested constraint literal |
+| `feat/draft-02` | `c67557d` | Phase 3 step 9, G3: admissibility runs only at 3n/4o, over each top-level constraint-map entry's bytes (`core.ParseCapabilities`' literal check, `jcs.CheckNumbers`); `aat.Parse`'s whole-payload scan is gone, `Canonicalize` stays. G3 (a)-(c) PERMIT; G3d's DENY pinned (reading (i)). The commit message inventories what the scan used to refuse. The c01ad60 mutation check re-run: the 10 `determinism/` cases fail at 7a without the literal check. FINDINGS G3 updated |
+| `feat/draft-02` | the commit after `c67557d` | ADR 0002 revised for -02: scope, the §5.2 citation, -02 published, `determinism/` green, the `1e400` attribution |
 
 ## Phase 2 notes
 

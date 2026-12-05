@@ -1,26 +1,73 @@
 # ADR 0002 — Refusing inadmissible number literals at verify
 
-Status: **Accepted** (warden design). As a change to
-`draft-niyikiza-oauth-attenuating-agent-tokens`: the **finding is confirmed by
-the draft author and the direction below is agreed for -02**; the normative text
-is drafted in [`docs/O2-PROPOSED-TEXT.md`](../O2-PROPOSED-TEXT.md) and is not
-yet published.
-Date: 2026-09-05.
+Status: **Accepted** (warden design), **revised 2026-12-05** for the published
+-02. The draft author confirmed the finding, and
+`draft-niyikiza-oauth-attenuating-agent-tokens-02` (October 2026) adopts it:
+its §3.4 makes admissible numbers part of constraint well-formedness, checked at
+steps 3n and 4o, and scopes the rule to arguments and constraint values. The
+proposal it grew from is [`docs/O2-PROPOSED-TEXT.md`](../O2-PROPOSED-TEXT.md).
+Date: 2026-09-05; revised 2026-12-05 (PLAN-02 step 9, FINDINGS-02 G3).
 Supersedes: the disposition recorded in `docs/ref/NOTES.md` #7 — "refused at
 mint, deliberately not at verify."
-Spec under discussion: `draft-niyikiza-oauth-attenuating-agent-tokens-01`,
-N. A. Niyikiza (Tenuo), 15 June 2026. All bare "§" references are to that draft.
+Spec under discussion when written: `draft-niyikiza-oauth-attenuating-agent-tokens-01`,
+N. A. Niyikiza (Tenuo), 15 June 2026. Bare "§" references are to that draft;
+references to -02 say so.
 
 ---
+
+## Revision, 2026-12-05
+
+What -02 changed, and what changed here with it:
+
+- **Scope.** As first decided, `aat.Parse` scanned the whole payload (see "What
+  the change is" for the argument). Draft-02 §3.4 says "Arguments and
+  constraint values MUST contain only admissible numbers", lists "every number
+  in it is admissible" among the conditions for a well-formed constraint, and
+  says "Enforcement points MUST ignore unrecognized top-level JWT claims; a
+  token MUST NOT be rejected solely because it contains claims outside those
+  defined in this specification." So the check now runs over the constraint
+  maps only. `core.ParseCapabilities` runs `jcs.CheckNumbers` over the bytes of
+  each top-level entry of the attenuating_agent_token entry's constraint maps,
+  as signed and before the entry is decoded, and a failure denies at 3n (root)
+  or 4o (derived). Numbers anywhere else in a token are not checked:
+  FINDINGS-02 G3 (a)-(c) are PERMIT, and an entry of another type is not
+  scanned (G4). The commit that narrowed it (`c67557d`) inventories what the
+  whole-payload scan used to refuse and what refuses it now; no verdict changed
+  outside G3.
+- **The whole-payload argument** does not survive -02. It held that a profile
+  may read a numeric claim this package does not know about. -02 makes such a
+  claim the profile's business, admissibility included. Warden's one extension
+  member, `invocation_constraints`, is refused outright at the stage-5 gate
+  whatever it holds, so nothing in warden reads a number the check no longer
+  covers.
+- **Citation.** The Context below said "§5.2 requires the AAT payload to be
+  canonicalized under RFC 8785". -01 §5.2 does not say that. It requires the
+  **PoP** payload to be JCS-canonical, and step 7f compares `hta` with the
+  invocation's arguments in JCS form. -02 drops the PoP requirement, and its
+  §3.5 says only that issuers and derivers SHOULD serialize AAT payloads as JCS.
+  The argument never depended on which payload: JCS, wherever it applies,
+  writes every number through binary64. The Context now cites what -01 says.
+- **-02 exists.** Decision reason 2 and the conformance sentence under
+  "Decision" were written when it did not. They are kept as the record of why
+  there was no selector. On `feat/draft-02`, which targets -02 only, this check
+  is conformance, not a divergence.
+- **`determinism/` is green.** PLAN-02 step 16 (`c01ad60`) rewrote it against
+  -02. Each input on which the binary64 and exact models disagree is asserted
+  to be refused at 3n/4o, and the controls must still agree.
+- **`1e400` outside constraint values** is still refused, but by
+  `jcs.Canonicalize` while claims or headers are parsed, not by this check.
+  -02 gives no verdict there. Warden holds reading (i) of FINDINGS-02 G3d
+  pending the author, under a characterization test.
 
 ## Context
 
 §3.4 requires that "two independent implementations MUST produce identical
-results when evaluating either predicate against the same inputs," and §5.2
-requires the AAT payload to be canonicalized under RFC 8785. RFC 8785 §3.2.2.3
-serializes numbers through the ECMAScript `Number::toString` algorithm, which is
-IEEE 754 binary64. The draft never says what numeric model a constraint literal
-is evaluated in.
+results when evaluating either predicate against the same inputs." §5.2 requires
+the PoP payload to be canonicalized under RFC 8785, and step 7f compares the
+arguments a PoP commits to with the invocation's in that form. RFC 8785
+§3.2.2.3 serializes numbers through the ECMAScript `Number::toString`
+algorithm, which is IEEE 754 binary64. The draft never says what numeric model
+a constraint literal is evaluated in.
 
 So `{"constraint_type":"exact","value":9007199254740993}` has two conforming
 readings. An implementation that parses into binary64 holds it and
@@ -60,21 +107,29 @@ literal into an authorization.
 
 ## What the change is
 
-`aat.Parse` runs `jcs.CheckNumbers` over the whole signed payload, after the
-signature verifies and before the decode:
+Since the revision: `core.ParseCapabilities` runs `jcs.CheckNumbers` over each
+top-level constraint-map entry of the attenuating_agent_token entry, through a
+literal-check parameter that `aat` sets and that panics when nil. It runs after
+the signature verifies and before the entry is decoded, and a refusal is a
+constraint error, 3n for the root and 4o for a derived token, with ref `§3.4,
+RFC 8785 §3.2.2.3`:
 
-- **Whole payload**, not `authorization_details` alone. §3.4 requires
-  unrecognized top-level claims to be ignored, so a profile may read a numeric
-  claim this package does not know about; a narrower scan would leave a
-  collapsed literal reachable through any of them. It costs one pass over bytes
-  already in hand and covers `exp` and `iat` for free.
+- **Constraint values only.** Draft-02 §3.4 scopes admissibility to arguments
+  and constraint values, and the arguments have their own gate (6b, 7f).
+  *As first decided*, the scan covered the whole payload, because "§3.4
+  requires unrecognized top-level claims to be ignored, so a profile may read
+  a numeric claim this package does not know about; a narrower scan would
+  leave a collapsed literal reachable through any of them". -02 answers that
+  differently; see the Revision above.
 - **Before the decode**, because the decode destroys the evidence. Afterwards
   both members of a colliding pair are the same `float64` and a check applied to
   that value is constantly true. Admissibility is a property of the received
-  text, and can only be evaluated there.
-- **After signature verification**, on both paths that reach `Parse`
-  (`chain.go`'s step-4 loop and `verifyRoot`), so this refuses literals in a
-  token some issuer really signed, never in attacker bytes never anchored.
+  text, and can only be evaluated there. `json.RawMessage` carries each entry's
+  bytes to the check verbatim; a test nests `9007199254740993` three levels
+  down and requires the refusal to name it as written.
+- **After signature verification**, on both paths that reach it (the root in
+  step 3, each link in step 4), so this refuses literals in a token some issuer
+  really signed, never in attacker bytes never anchored.
 
 Two supporting changes went with it. `jcs.CheckNumbers` now reports the literal
 with *no* canonical form (`1e400`) rather than deferring it to `Canonicalize`,
@@ -93,14 +148,18 @@ A chain warden now denies and a binary64 -01 implementation accepts:
  "tools":{"echo":{"n":{"constraint_type":"exact","value":9007199254740993}}}}
 ```
 
-Verified: `aat.Parse` denies with ref `§3.4, RFC 8785 §3.2.2.3` at stage
-`verify`. The adversarial corpus carries it as `jcs-ambiguous-constraint-literal`
-and it was, until this ADR, a declared non-block.
+Verified: denied at stage `verify`, step 3n as a root and 4o as a derived token,
+with ref `§3.4, RFC 8785 §3.2.2.3`. The adversarial corpus carries it as
+`jcs-ambiguous-constraint-literal`; until this ADR it was a declared non-block.
+Vector J.8.9 of the -02 suite carries the same literal as a `range` bound in the
+root, for a tool the invocation does not call, expects DENY at 3n, and agrees.
 
-The rejection is not narrow. **Any** inadmissible number token anywhere in the
-payload denies the chain — including in `exp`, `iat`, or a claim warden does not
-recognize. An issuer that writes `"exp":1e400` produces tokens warden will not
-verify.
+Since the revision, the rejection is as narrow as -02's rule. An inadmissible
+number in `exp`, `iat`, an unrecognized claim, a header parameter or an entry
+of another type no longer denies a chain by itself. An integer claim beyond
+2^53 is held exactly and judged by that claim's own check. `1e400` anywhere is
+still refused, by `jcs.Canonicalize` (FINDINGS-02 G3d, reading (i)), so an issuer
+that writes `"exp":1e400` still produces tokens warden will not verify.
 
 Three things bound the cost:
 
@@ -120,7 +179,7 @@ Three things bound the cost:
 **Option (b): unconditional, with one line in README.** Rejected: option (a),
 the same check behind a draft-version selector defaulting to -01 behaviour.
 
-Reasons, in the order they decided it:
+Reasons, in the order they decided it (2026-09-05, before -02 was published):
 
 1. **A selector ships the gate off by default.** The deployments that would set
    it to -02 are the ones already reading this file. The ones that need it are
@@ -130,7 +189,8 @@ Reasons, in the order they decided it:
    and drafted in `docs/O2-PROPOSED-TEXT.md`; it is not published, and its text
    can still move. A `-draft-version=02` flag would name a document that does
    not exist and assert conformance to a moving target — a worse interop claim
-   than a stated divergence from a fixed one.
+   than a stated divergence from a fixed one. *(Since October 2026 -02 is
+   published and adopts the direction; `feat/draft-02` targets it alone.)*
 3. **warden already carries unconditional fail-closed divergences from -01, with
    no selector for any of them.** The §7 step 7f refusal of an ambiguous
    *argument* — the other half of this very finding — is one. Rejecting a chain
@@ -144,48 +204,55 @@ Reasons, in the order they decided it:
    tested, and the eval corpus would have to declare which mode it scores.
 
 The cost of (b) is that warden's conformance claim gets longer, and that is the
-part worth stating plainly rather than burying:
+part worth stating plainly rather than burying. As written on 2026-09-05:
 
 > **As published today, warden does not cleanly implement -01, and -02 does not
 > exist.** It implements -01 with one deliberate, fail-closed, receive-side
 > divergence on numeric admissibility, which anticipates a -02 direction agreed
 > with the draft author but not yet published.
 
-Anywhere warden appears in a draft's implementation status, that sentence is the
-honest entry — not "implements -01". This ADR and the README line exist so the
-claim is checkable by someone who did not write it.
+Anywhere warden appears in a draft's implementation status, that sentence was
+the honest entry for the -01 build, not "implements -01". Against -02 the check
+is what the draft requires, and the divergence it describes goes away.
 
 ## Consequences
 
-- A conforming -01 issuer whose tokens carry inadmissible literals cannot
-  interoperate with warden. The failure is a clear denial citing `§3.4, RFC 8785
-  §3.2.2.3`, not a silent misreading, and the fix on the issuer's side is to
-  carry the value as a string under `exact`, `one_of` or `not_one_of`, which
-  warden accepts today.
+- A conforming -01 issuer whose tokens carry inadmissible constraint literals
+  cannot interoperate with warden. The failure is a clear denial citing `§3.4,
+  RFC 8785 §3.2.2.3`, not a silent misreading, and the fix on the issuer's side
+  is to carry the value as a string under `exact`, `one_of` or `not_one_of`,
+  which warden accepts today and -02 §3.4 prescribes ("Values that need more
+  precision, such as large identifiers, are carried as strings").
 - `range` has no string form. A value outside the admissible domain cannot be a
   range bound, because §4.5 compares bounds by ordering and the only ordering
   available over strings is lexicographic, under which `"9"` exceeds `"10"` and
   subsumption would widen authority. This is Branch A of
   `docs/O2-PROPOSED-TEXT.md` §1.6 and it is a real expressiveness loss, recorded
-  here as accepted rather than solved.
-- The numeric gates now stand on both sides of every comparison: constraint
-  literals through `aat.Parse`, invocation arguments through `§7 step 7f`. Over
-  two admissible operands the binary64 and exact-arithmetic models provably
-  agree — an admissible literal round-trips through its shortest form, so
-  equality of doubles is equality of literals, and binary64 is order-preserving.
-  That agreement is a property of today's call graph, not a structural
-  guarantee: a future numeric claim compared without passing one of these two
-  gates would reopen the divergence.
-- `determinism/numeric_model_test.go` stays red, and correctly so. It feeds
-  entry bytes to `core.ParseCapabilities` directly, modelling two conforming
-  readings of **-01**, which this change does not alter. Its 11 divergences are
-  a statement about the specification, not about whether warden happens to gate
-  its inputs. It goes green when -02 publishes and the test is rewritten against
-  it, not before.
-- One attribution wart is left standing: `1e400` in an AAT payload is refused by
-  `jcs.Canonicalize` before `CheckNumbers` sees it, so it denies with the
-  message `jcs: Infinity is not permitted in JSON (RFC 8785 §3.2.2.3)` and an
-  empty `core.RefOf`. The denial is correct and the text cites the right clause;
-  only the machine-readable ref is missing. Reordering the two calls in `Parse`
-  would change which message a structurally malformed payload gets, so it is
-  recorded rather than done.
+  here as accepted rather than solved. -02 keeps `range` numeric.
+- The numeric gates stand on both sides of every comparison: constraint literals
+  at 3n/4o, invocation arguments at 6b and `§7 step 7f`. Over two admissible
+  operands the binary64 and exact-arithmetic models provably agree — an
+  admissible literal round-trips through its shortest form, so equality of
+  doubles is equality of literals, and binary64 is order-preserving. That
+  agreement is a property of today's call graph, not a structural guarantee: a
+  future numeric claim compared without passing one of these gates would reopen
+  the divergence.
+- Integer claims are not one of those gates' inputs, and -02 does not make them
+  one. `iat`, `exp`, `del_depth` and `del_max_depth` decode exactly into Go
+  integers. A comparison between two of them beyond 2^53 (a child `exp` of
+  2^53 + 1 against a parent's 2^53, say) could come out differently in an
+  implementation that holds them as doubles. Every such value is millions of
+  years past any real timestamp, and no depth limit comes near it.
+- `determinism/numeric_model_test.go` is green. When this ADR was written it
+  stayed red on purpose, modelling two conforming readings of -01. PLAN-02 step
+  16 rewrote it against -02: each of its diverging inputs is now an assertion
+  that the verifier refuses a token carrying it at 3n/4o, and a mutation check
+  shows those refusals come from the constraint-map check.
+- One attribution wart is left standing: `1e400` in a constraint value is
+  refused by `jcs.Canonicalize` while the claims are parsed, before the
+  constraint maps are read. It denies at 3b (root) or 4b (derived) with ref
+  `§7 step 3b` and the message `jcs: Infinity is not permitted in JSON (RFC
+  8785 §3.2.2.3)`, not at 3n/4o. Under reading (i) of FINDINGS-02 G3d, which
+  parses claims as I-JSON, that is the right step; under reading (ii) it would
+  be 3n/4o. The verdict is DENY either way, and the author's answer decides
+  the step.
