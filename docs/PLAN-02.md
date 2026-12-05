@@ -13,7 +13,7 @@ to the state, the order, a decision or an open item.
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors. tenuo `main` at `f5948978` carries the same suite, byte for byte (checked 2026-12-05, recorded in `interop/vectors/testdata/README.md`) |
 | Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
 | Draft text | vendored: `docs/ref/draft-niyikiza-oauth-attenuating-agent-tokens-02.txt`, the published -02 (algorithm in Section 8). It is byte-identical to the `.txt` tenuo posted, and the `.md` at `729ebc2` says the same apart from rendering (`docs/O2-MIGRATION.md` §1) |
-| Branch | `feat/draft-02`, local and unpublished; history may be rewritten. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
+| Branch | `feat/draft-02`, published on `origin` (first pushed 2026-12-05 at `7ab662b`). No history rewriting and no force-push from here on. `feat/draft-02-pre-rebase` is a backup: keep it until told otherwise |
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
 | Last code commit | `6ea92dd` (Phase 3 step 8, `all`) |
 | Baseline | by verdict **229 PASS / 0 FAIL**; by verdict and step **223 PASS**, 0 verdict FAIL, 6 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
@@ -56,7 +56,7 @@ reference also lacks `nonce-bound-pop-at-another-instance`, added in step 6.
 
 ## Next: Phase 3 step 9
 
-Item 9 below. Every vector now agrees on the verdict; the 6 step-only FAILs are item 11. Steps 6 to 8 are complete; see "Done".
+Item 9 below. Every vector now agrees on the verdict; the 6 step-only FAILs are items 10 (J.25.3-J.25.5) and 11 (J.14.b, J.21.20, J.24.2). Steps 6 to 8 are complete; see "Done".
 
 G3's `1e400` in an unrecognized claim has no verdict in the text (FINDINGS G3d: DENY if claims are parsed as I-JSON, PERMIT if only the members the algorithm reads must be representable). Do the rest of G3, G2 and G8 without it, and add that case once the author picks a reading; if the answer has not come by then, stop and ask.
 
