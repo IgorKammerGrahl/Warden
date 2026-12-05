@@ -194,17 +194,24 @@ func TestIntegerClaimsRejectFractionAndExponent(t *testing.T) {
 }
 
 // TestIntegerClaimsBeyondBinary64 pins what 2^53 + 1 does in each integer
-// claim, at the root and in a derived token.
+// claim, at the root and in a derived token, as measured. Draft-02 §3.4's
+// admissibility rule covers arguments and constraint values, not these
+// claims, and §3.2 asks only that they carry no fraction or exponent. The
+// typed decode holds the value exactly, and the claim's own check decides:
+// every case is a DENY, as it was when aat.Parse's whole-payload scan refused
+// them all at 3n/4o.
+//
+// The iat cases fail exp > iat inside Parse, so they report 3g and 4l where
+// draft-02 §8's order reaches 3f and 4k (iat in the future) first. That is a
+// step-only divergence the scan used to hide; it is not this file's to fix.
 func TestIntegerClaimsBeyondBinary64(t *testing.T) {
 	for _, tc := range []struct {
 		hop   int
 		claim string
 		want  string
 	}{
-		// Today aat.Parse's whole-payload admissibility scan refuses every one
-		// of them, before the claim's own checks run.
-		{0, "iat", "3n"}, {0, "exp", "3n"}, {0, "del_depth", "3n"}, {0, "del_max_depth", "3n"},
-		{1, "iat", "4o"}, {1, "exp", "4o"}, {1, "del_depth", "4o"}, {1, "del_max_depth", "4o"},
+		{0, "iat", "3g"}, {0, "exp", "3h"}, {0, "del_depth", "3c"}, {0, "del_max_depth", "3i"},
+		{1, "iat", "4l"}, {1, "exp", "4h"}, {1, "del_depth", "4d"}, {1, "del_max_depth", "4g"},
 	} {
 		t.Run(strconv.Itoa(tc.hop)+" "+tc.claim, func(t *testing.T) {
 			f := newChainFixture(t)
@@ -219,35 +226,37 @@ func TestIntegerClaimsBeyondBinary64(t *testing.T) {
 }
 
 // TestNumbersOutsideConstraintValues: numbers that are neither an argument nor
-// a constraint value, in unrecognized members (FINDINGS G3 (a)-(c)), in an
-// entry of another type (G4), and in recognized claims whose type is not a
-// number. want is the step, "" for PERMIT.
+// a constraint value, so draft-02 §3.4's admissibility rule does not reach
+// them. In unrecognized members (FINDINGS G3 (a)-(c)) and in an entry of
+// another type (G4) they are PERMIT. In a recognized claim whose type is not a
+// number, that claim's own check refuses them. want is the step, "" for
+// PERMIT.
 func TestNumbersOutsideConstraintValues(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		e    edit
 		want string
 	}{
-		{"unrecognized root claim (G3a)", edit{hop: 0, payload: addMembers(`"urn:example:seq":` + inadmissible)}, "3n"},
-		{"unrecognized derived claim", edit{hop: 1, payload: addMembers(`"urn:example:seq":` + inadmissible)}, "4o"},
-		{"underflowing unrecognized claim", edit{hop: 0, payload: addMembers(`"urn:example:tiny":1e-400`)}, "3n"},
+		{"unrecognized root claim (G3a)", edit{hop: 0, payload: addMembers(`"urn:example:seq":` + inadmissible)}, ""},
+		{"unrecognized derived claim", edit{hop: 1, payload: addMembers(`"urn:example:seq":` + inadmissible)}, ""},
+		{"underflowing unrecognized claim", edit{hop: 0, payload: addMembers(`"urn:example:tiny":1e-400`)}, ""},
 		{"unrecognized root header parameter (G3b)", edit{hop: 0, header: `"urn:example:trace":` + inadmissible}, ""},
 		{"unrecognized derived header parameter", edit{hop: 1, header: `"urn:example:trace":` + inadmissible}, ""},
 		{"unrecognized PoP claim (G3c)", edit{hop: popHop, payload: addMembers(`"urn:example:seq":` + inadmissible)}, ""},
 		{"unrecognized PoP header parameter", edit{hop: popHop, header: `"urn:example:trace":` + inadmissible}, ""},
 		{"entry of another type (G4)", edit{hop: 0, payload: replaceOnce(`"authorization_details":[`,
-			`"authorization_details":[{"type":"https://example.com/other","n":`+inadmissible+`},`)}, "3n"},
+			`"authorization_details":[{"type":"https://example.com/other","n":`+inadmissible+`},`)}, ""},
 		{"unknown member of the AAT entry", edit{hop: 0, payload: replaceOnce(`{"type":"attenuating_agent_token",`,
-			`{"type":"attenuating_agent_token","urn:example:seq":`+inadmissible+`,`)}, "3n"},
+			`{"type":"attenuating_agent_token","urn:example:seq":`+inadmissible+`,`)}, ""},
 		{"unknown member of cnf", edit{hop: 0, payload: replaceOnce(`"cnf":{`,
-			`"cnf":{"urn:example:seq":`+inadmissible+`,`)}, "3n"},
-		{"iss as a number", edit{hop: 0, payload: replaceString("iss", inadmissible)}, "3n"},
-		{"aud as a number", edit{hop: 0, payload: addMembers(`"aud":` + inadmissible)}, "3n"},
-		{"par_hash as a number", edit{hop: 1, payload: replaceString("par_hash", inadmissible)}, "4o"},
+			`"cnf":{"urn:example:seq":`+inadmissible+`,`)}, ""},
+		{"iss as a number", edit{hop: 0, payload: replaceString("iss", inadmissible)}, "3k"},
+		{"aud as a number", edit{hop: 0, payload: addMembers(`"aud":` + inadmissible)}, "6c"},
+		{"par_hash as a number", edit{hop: 1, payload: replaceString("par_hash", inadmissible)}, "4b5"},
 		{"authorization_details element as a number", edit{hop: 0, payload: replaceOnce(`"authorization_details":[`,
-			`"authorization_details":[`+inadmissible+`,`)}, "3n"},
+			`"authorization_details":[`+inadmissible+`,`)}, "3m"},
 		{"AAT entry type as a number", edit{hop: 0, payload: replaceOnce(`{"type":"attenuating_agent_token"`,
-			`{"type":`+inadmissible)}, "3n"},
+			`{"type":`+inadmissible)}, "3m"},
 		{"jti as a number", edit{hop: 0, payload: replaceString("jti", inadmissible)}, "2c"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -299,12 +308,12 @@ func TestAwaitingAuthorG3d_CanonicalizeDenies1e400OutsideConstraints(t *testing.
 }
 
 // TestConstraintLiteralsAreCheckedAsWritten: the admissibility check at 3n/4o
-// reads the constraint's bytes as signed. 2^53 + 1 three levels down (all, any,
-// exact) is refused, and the refusal names the literal as written: anything
-// that decoded and re-encoded the entry first would hand the check
-// 9007199254740992, which passes. The admissible neighbour nested the same way
-// is well-formed and is refused only later, as a scope the parent never
-// granted.
+// (core.ParseCapabilities' literal check) reads the constraint's bytes as
+// signed. 2^53 + 1 three levels down (all, any, exact) is refused, and the
+// refusal names the literal as written: anything that decoded and re-encoded
+// the entry first would hand the check 9007199254740992, which passes. The
+// admissible neighbour nested the same way is well-formed and is refused only
+// later, as a scope the parent never granted.
 func TestConstraintLiteralsAreCheckedAsWritten(t *testing.T) {
 	nested := func(n string) string {
 		return `{"constraint_type":"all","constraints":[{"constraint_type":"any","constraints":[` +

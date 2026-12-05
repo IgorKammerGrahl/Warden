@@ -1176,7 +1176,7 @@
     "verdict": "DENY",
     "step": "3n",
     "ref": "§3.4, RFC 8785 §3.2.2.3",
-    "detail": "aat: root: aat: jcs: the number 9007199254740993 does not survive RFC 8785 canonicalization: it canonicalizes to 9007199254740992, so the canonical form no longer names the value given (§3.4, RFC 8785 §3.2.2.3) (§7 step 3b)"
+    "detail": "aat: root: core: tool \"get_account\": argument \"id\": jcs: the number 9007199254740993 does not survive RFC 8785 canonicalization: it canonicalizes to 9007199254740992, so the canonical form no longer names the value given (§3.4, RFC 8785 §3.2.2.3)"
   },
   "J.9.1": {
     "verdict": "DENY",

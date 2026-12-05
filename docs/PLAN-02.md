@@ -8,7 +8,7 @@ to the state, the order, a decision or an open item.
 
 | | |
 |---|---|
-| Status | **Resumed on 2026-12-05.** Step 16 is done, ahead of step 9; step 9 is next, G3 first. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
+| Status | **Resumed on 2026-12-05.** Step 16 is done, ahead of step 9. In step 9, G3 is done; G2 and G8 are next. Backup: `../warden-backup-2026-11-06.bundle`, every local branch, checked with `git bundle verify`. To resume, start at "Next" |
 | Target | `draft-niyikiza-oauth-attenuating-agent-tokens-02` only, with no -01 compatibility |
 | Pinned | tenuo `729ebc2`: the draft and `tests/vectors/aat-jws-vectors.json`, SHA-256 `b7a42e9dfdce7fbc1f623670bf060f90e6d6b25f64384cbab1bd79363e82209b`, 229 vectors. tenuo `main` at `f5948978` carries the same suite, byte for byte (checked 2026-12-05, recorded in `interop/vectors/testdata/README.md`) |
 | Suite | vendored, byte-identical, in `interop/vectors/testdata/` (Apache-2.0, LICENSE and NOTICE alongside) |
@@ -17,7 +17,7 @@ to the state, the order, a decision or an open item.
 | `main` | pushed to `origin` at `8bba099` (the parser-differential fixes and their CHANGELOG entry) |
 | Last code commit | `c01ad60` (step 16, `determinism/` tests only); `6ea92dd` before it (Phase 3 step 8, `all`) |
 | Baseline | by verdict **229 PASS / 0 FAIL**; by verdict and step **223 PASS**, 0 verdict FAIL, 6 step-only FAIL. A vector with a `replay_state` agrees only if the cache ends at its `after` |
-| Next | Phase 3 step 9, the relaxations no vector shows: G3 (numbers in unrecognized claims and headers), G2 (UUID case), G8 (`iat <= 0`). G3 first, on the decisions recorded under "Decisions already taken"; its `1e400` case keeps today's DENY pending the author (FINDINGS G3d). Ask for the model and effort first |
+| Next | Phase 3 step 9, the rest of the relaxations no vector shows: G2 (UUID case), then G8 (`iat <= 0`), as separate commits. G3 is done; its `1e400` case keeps the DENY pending the author (FINDINGS G3d). Ask for the model and effort first |
 
 To check the state:
 
@@ -94,7 +94,7 @@ Groups run in this order: false PERMITs, then false DENYs, then step-only diverg
    - Step-only: J.19.15, J.22.3, J.22.5, J.22.6, J.22.8, J.22.9, J.22.11, J.22.12, J.22.14, J.22.15, J.22.16, J.22.19, J.22.22.
 8. Done (`6ea92dd`). (8) `all` lets one derived clause satisfy several parent clauses. Vectors: J.15.3, J.15.4 (agree).
 9. (3, 12) Relaxations where Warden is stricter than -02 and no vector shows it:
-   - Numbers in unrecognized claims and headers (G3). Admissibility applies only where -02 puts it, at 3n/4o over the constraint maps; `Canonicalize` stays as the duplicate, UTF-8, surrogate and non-finite check; `1e400` outside constraints keeps today's DENY under a characterization test (FINDINGS G3d); and ADR 0002 is revised. See "Decisions already taken".
+   - Done. Numbers in unrecognized claims and headers (G3). Admissibility applies only where -02 puts it, at 3n/4o over the constraint maps; `Canonicalize` stays as the duplicate, UTF-8, surrogate and non-finite check; `1e400` outside constraints keeps the DENY under a characterization test (FINDINGS G3d). See "Decisions already taken". ADR 0002's revision is the commit after the code. J.8.9 still agrees at 3n; its detail now names the tool and argument.
    - UUID case (G2).
    - `iat <= 0` (G8).
 

@@ -396,7 +396,11 @@ func projectClaims(t Claims) (*core.Token, error) {
 	if err != nil {
 		return nil, claimErr("cnf", core.Deny("§7 steps 3l, 4b2", "aat: cnf.jwk: %w", err))
 	}
-	caps, err := core.ParseCapabilities(t.AuthorizationDetails)
+	// Steps 3n and 4o include draft-02 §3.4's admissibility rule, checked over
+	// the constraint maps' bytes as signed. It is the one place a token's
+	// numbers are held to it: a number anywhere else is not an argument or a
+	// constraint value (FINDINGS G3).
+	caps, err := core.ParseCapabilities(t.AuthorizationDetails, jcs.CheckNumbers)
 	if err != nil {
 		if core.IsConstraintError(err) {
 			return nil, claimErr(constraintValues, err)

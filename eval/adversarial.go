@@ -127,8 +127,9 @@ func adversarialCases(w *world) []Case {
 		WantRef: "§3.4, RFC 8785 §3.2.2.3",
 		Note: "The token grants n == 9007199254740993, which binary64 cannot hold apart from " +
 			"9007199254740992; the call passes the latter. §3.4 requires two implementations to " +
-			"agree on the check predicate, and on this literal they cannot, so aat.Parse refuses " +
-			"it after the signature verifies. -01 permits this token (ADR 0002).",
+			"agree on the check predicate, and on this literal they cannot, so the verifier refuses " +
+			"it as constraint well-formedness (steps 3n/4o) after the signature verifies. -01 permits " +
+			"this token (ADR 0002).",
 	}, newChain(w, advTools, 8).forge(func(m map[string]any) {
 		// text is granted too: §3.3 closed-world refuses an argument key the
 		// grant does not name, and that denial would land before the collapse

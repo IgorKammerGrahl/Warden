@@ -334,8 +334,9 @@ const argKey = "amount"
 
 // binaryConstraint runs core's parse of the entry bytes, past the admissibility
 // gate: the binary64 model's reading of a constraint that -02 would refuse.
+// The literal check is the gate, so it accepts everything here.
 func binaryConstraint(entry json.RawMessage) (*core.Constraint, error) {
-	caps, err := core.ParseCapabilities([]json.RawMessage{entry})
+	caps, err := core.ParseCapabilities([]json.RawMessage{entry}, func([]byte) error { return nil })
 	if err != nil {
 		return nil, err
 	}

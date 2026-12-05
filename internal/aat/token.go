@@ -20,7 +20,6 @@ import (
 
 	"github.com/igorkg/warden/internal/aat/jcs"
 	"github.com/igorkg/warden/internal/aat/jws"
-	"github.com/igorkg/warden/internal/core"
 	"github.com/igorkg/warden/internal/exactjson"
 )
 
@@ -169,9 +168,11 @@ func Mint(c Claims, key ed25519.PrivateKey) (*Token, error) {
 	// Here rather than only in Deriver.details() because Mint is the single
 	// gate every signature passes through, derived and root alike: details()
 	// covers a derivation, and a root token minted straight through Mint had
-	// no check at all. Whole payload, not just authorization_details — the
-	// bytes are already in hand, and the remaining claims are int64s and
-	// strings that cannot collapse, so scoping it narrower would buy nothing.
+	// no check at all. Whole claim set, not just authorization_details: the
+	// canonicalization below writes every number through binary64, integer
+	// claims included, so an exp of 2^53 + 1 would be signed as 2^53. The
+	// verifier holds only constraint values to admissibility (steps 3n, 4o);
+	// the issuer holds everything it signs to it.
 	//
 	// A derivation still fails in details() first, with a citation and a
 	// message about the constraint entry. This is the floor under it.
@@ -210,41 +211,24 @@ func Parse(compact string) (*Token, error) {
 		return nil, claimErr("", err)
 	}
 
-	// Duplicate claim names would let us read del_depth:0 where an
-	// implementation that keeps the first duplicate reads del_depth:9 — same
-	// signature, two different tokens. Canonicalizing rejects that (and invalid
-	// UTF-8); the output is discarded.
+	// Canonicalize stays for what it refuses, not for its output, which is
+	// discarded. Duplicate claim names would let us read del_depth:0 where an
+	// implementation that keeps the first duplicate reads del_depth:9: same
+	// signature, two different tokens. It also refuses invalid UTF-8, lone
+	// surrogates, and numbers with no binary64 value such as 1e400, in any
+	// claim. For a claim Warden does not recognize, draft-02 gives no verdict
+	// on that last one; refusing it is reading (i) of FINDINGS G3d, held
+	// pending the author.
+	//
+	// Admissibility (draft-02 §3.4) is not checked here. It is part of
+	// constraint well-formedness and runs at steps 3n/4o over the constraint
+	// maps, in core.ParseCapabilities. A number anywhere else in the claims is
+	// not an argument or a constraint value, and a token MUST NOT be rejected
+	// for an unrecognized claim (FINDINGS G3). The integer claims need no scan
+	// either: the typed decode below takes no fraction or exponent (§3.2). See
+	// docs/adr/0002.
 	if _, err := jcs.Canonicalize(msg.Payload); err != nil {
 		return nil, claimErr("", fmt.Errorf("aat: invalid payload: %w", err))
-	}
-
-	// NOTES.md #7, at the receiving end. A number literal whose RFC 8785
-	// canonical form denotes a different value does not determine a value that
-	// two conforming implementations agree on: one parsing into binary64 holds
-	// exact: 9007199254740993 and exact: 9007199254740992 as the same
-	// constraint, one parsing exactly holds them as two. §3.4 requires those
-	// two to produce identical results, so the literal is refused rather than
-	// evaluated in whichever model this build happens to have.
-	//
-	// On msg.Payload, and before the decode below, because the decode is what
-	// destroys the evidence: after it, both members of a colliding pair are the
-	// same float64, and a check applied to that value is constantly true.
-	//
-	// Whole payload rather than authorization_details alone. §3.4 requires
-	// unrecognized top-level claims to be ignored, so a profile may read a
-	// numeric claim this package does not know about; scoping the scan narrower
-	// would leave a collapsed literal reachable through any of them. It costs
-	// one pass over bytes already in hand and covers exp and iat for free.
-	//
-	// Callers reach this only after the signature verifies — chain.go's step-4
-	// loop and verifyRoot both check the signature first — so this refuses
-	// literals in a token some issuer really signed, never in attacker bytes
-	// that were never anchored.
-	//
-	// This is a deliberate divergence from -01, which permits these tokens.
-	// See docs/adr/0002.
-	if err := jcs.CheckNumbers(msg.Payload); err != nil {
-		return nil, claimErr(constraintValues, core.Deny("§3.4, RFC 8785 §3.2.2.3", "aat: %w", err))
 	}
 
 	var present map[string]json.RawMessage

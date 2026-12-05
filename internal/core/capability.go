@@ -64,11 +64,25 @@ type Capabilities struct {
 // MAX_CONSTRAINT_DEPTH (§7 steps 3n and 4o) is enforced here by way of
 // ParseConstraint, which rejects an over-deep tree.
 //
+// checkLiterals is draft-02 §3.4's admissibility rule, which is part of
+// constraint well-formedness (steps 3n and 4o). It runs on the bytes of every
+// top-level entry of the attenuating_agent_token entry's constraint maps, as
+// signed and before the entry is decoded, because decoding is what loses a
+// literal binary64 cannot hold. Nothing else in the claims is handed to it:
+// §3.4 asks admissible numbers of arguments and constraint values, and
+// entries of other types are not this specification's to validate. core takes
+// the check as a parameter because its definition belongs to the JCS
+// serializer; aat passes jcs.CheckNumbers. A nil checkLiterals panics, since
+// leaving it out would accept every inadmissible constraint in silence.
+//
 // ponytail: no duplicate tool-identifier scan (§3.3.1). Tokens reach this
 // through aat.Parse, which canonicalizes the whole payload and so already
 // rejects a duplicate key at any nesting depth. Add a token-stream scan here
 // only if a caller ever feeds this bytes that did not come through that path.
-func ParseCapabilities(details []json.RawMessage) (*Capabilities, error) {
+func ParseCapabilities(details []json.RawMessage, checkLiterals func([]byte) error) (*Capabilities, error) {
+	if checkLiterals == nil {
+		panic("core: ParseCapabilities needs a literal check (draft-02 §3.4); aat passes jcs.CheckNumbers")
+	}
 	var found *Capabilities
 	for i, raw := range details {
 		var entry struct {
@@ -94,7 +108,7 @@ func ParseCapabilities(details []json.RawMessage) (*Capabilities, error) {
 		// Every map here is walked in key order, so which of several defects
 		// is reported, and the audit text with it, is the same on every run.
 		for _, tool := range slices.Sorted(maps.Keys(entry.Tools)) {
-			cm, err := parseConstraintMap(entry.Tools[tool])
+			cm, err := parseConstraintMap(entry.Tools[tool], checkLiterals)
 			if err != nil {
 				return nil, fmt.Errorf("core: tool %q: %w", tool, err)
 			}
@@ -105,7 +119,7 @@ func ParseCapabilities(details []json.RawMessage) (*Capabilities, error) {
 	return found, nil
 }
 
-func parseConstraintMap(raw json.RawMessage) (ConstraintMap, error) {
+func parseConstraintMap(raw json.RawMessage, checkLiterals func([]byte) error) (ConstraintMap, error) {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return nil, fmt.Errorf("constraint map is not an object: %w", err)
@@ -117,6 +131,13 @@ func parseConstraintMap(raw json.RawMessage) (ConstraintMap, error) {
 	}
 	cm := make(ConstraintMap, len(obj))
 	for _, arg := range slices.Sorted(maps.Keys(obj)) {
+		// Admissibility first, on the entry's bytes as signed: json.RawMessage
+		// holds them verbatim, and the decode below is what would collapse
+		// 9007199254740993 into 9007199254740992.
+		if err := checkLiterals(obj[arg]); err != nil {
+			return nil, constraintError{fmt.Errorf("argument %q: %w", arg,
+				Deny("§3.4, RFC 8785 §3.2.2.3", "%w", err))}
+		}
 		var c *Constraint
 		var err error
 		if arg == Unnamed {
